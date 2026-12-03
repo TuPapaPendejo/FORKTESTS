@@ -1,0 +1,38 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install uv and Python
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.13"
+          enable-cache: true
+
+      - name: Extract project archive
+        run: python -c "import zipfile; zipfile.ZipFile('gamdl-lyrics-refresh-source.zip').extractall('.ci-source')"
+
+      - name: Install dependencies
+        run: uv sync --project .ci-source --all-groups
+
+      - name: Run tests
+        run: uv run --project .ci-source pytest -q
+
+      - name: Verify CLI
+        run: uv run --project .ci-source gamdl-lyrics-refresh --help

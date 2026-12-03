@@ -1,0 +1,184 @@
+# Diseño técnico — Gamdl Lyrics Refresh
+
+## 1. Objetivo y límites de la primera entrega
+
+El objetivo es completar metadatos de letras de canciones ya descargadas, sin volver a recuperar segmentos ni solicitar el stream de audio. El programa procesa archivos `.m4a` existentes y se basa exclusivamente en los identificadores de catálogo guardados en los metadatos MP4.
+
+El alcance se limita a:
+
+- Leer el ID de canción de cada M4A.
+- Recuperar TTML de Apple Music, o reutilizar TTML lateral si ya es válido y sincronizado.
+- Renderizar LRC estándar con marcas de tiempo por línea.
+- Escribir el campo de letras del MP4.
+- Conservar el TTML fuente como archivo lateral cuando falta.
+
+No descarga pistas, no intenta DRM, no recupera artwork ni reemplaza los demás tags.
+
+## 2. Interfaces de Gamdl utilizadas
+
+El análisis se realizó sobre la rama estable de Gamdl 4.x, rama upstream `4.0`, cuyo `pyproject.toml` declara Gamdl 4.1.3 y Python >=3.10.
+
+Referencias de código upstream:
+
+- [README — Python API](https://github.com/glomatico/gamdl/blob/4.0/README.md#python-api)
+- [MediaResolver](https://github.com/glomatico/gamdl/blob/4.0/src/gamdl/media/resolver.py)
+- [Song.get_lyrics](https://github.com/glomatico/gamdl/blob/4.0/src/gamdl/media/song/media.py)
+- [Lyrics / render](https://github.com/glomatico/gamdl/blob/4.0/src/gamdl/media/song/lyrics.py)
+- [Muxer.tag](https://github.com/glomatico/gamdl/blob/4.0/src/gamdl/muxer/muxer.py)
+- [Native MP4 tag reader and cnID](https://github.com/glomatico/gamdl/blob/4.0/native/src/tags.rs)
+- [Gamdl auth config models](https://github.com/glomatico/gamdl/blob/4.0/src/gamdl/cli/config/models.py)
+
+### 2.1 Recuperación de letras, no de audio
+
+El API documentado permite crear un cliente Apple Music autenticado, un `MediaResolver` y un `Song` perezoso:
+
+```python
+api = await AppleMusicApi.from_cookies("cookies.txt")
+resolver = MediaResolver(api)
+
+async for song in resolver.from_song("CATALOG_ID"):
+    lyrics = await song.get_lyrics()
+```
+
+`MediaResolver.from_song()` no carga un stream. `Song.get_lyrics()` consulta el endpoint de letras del catálogo y obtiene TTML. Su implementación no llama a `get_stream()`, a `SongStreamResolver`, a `Downloader.download()` ni a `Streamer`.
+
+El endpoint puede devolver 404 o un recurso vacío para canciones sin letras. El objeto `Song` devuelve `None` en esos casos conocidos; fallos de autenticación, transporte o límite de solicitudes siguen propagándose.
+
+### 2.2 Identificador guardado en el M4A
+
+Gamdl representa el ID de catálogo mediante `Tags.title_id`, que su código nativo vincula al átomo MP4 `cnID`. La aplicación usa:
+
+```python
+metadata = _native.read_mp4_organize_tags(str(path))
+catalog_id = metadata.get("title_id")
+```
+
+El lector nativo admite identificadores mayores de 32 bits. Se normaliza el ID a decimal positivo. Si no se puede leer, el archivo se omite; nunca se adivina el ID mediante nombre, álbum o artista.
+
+Existe una función nativa auxiliar `read_mp4_title_id` en algunas compilaciones. Se usa solo como fallback si el lector extendido falla.
+
+### 2.3 Conversión TTML a LRC estricto
+
+Gamdl proporciona `Lyrics.from_ttml()`, `Lyrics.is_synced`, `Lyrics.to_ttml()` y `Lyrics.render(LyricsFormat.LRC)`.
+
+La aplicación exige marcas de tiempo por línea antes de incrustar LRC. No utiliza `render(..., embedded=True)`, ya que esa modalidad permite fallback a LRC sencillo o texto dependiendo de la sincronización; para esta tarea es preferible omitir letras no sincronizadas antes que dar una falsa impresión de sincronización.
+
+El sidecar se escribe desde `Lyrics.to_ttml()`, que conserva el XML original. No se genera TTML a partir de LRC.
+
+### 2.4 Escritura exclusiva del campo de letras
+
+Gamdl ofrece `Muxer.tag(path, tags=...)`. La llamada queda restringida a:
+
+```python
+Muxer().tag(path, tags=Tags(lyrics=lrc))
+```
+
+Los demás campos del dataclass permanecen `None`; el contrato del muxer preserva los átomos de los campos no suministrados. No se llama a `Muxer.remux()` ni `Muxer.mux()`.
+
+La escritura de etiquetas puede modificar la estructura de metadatos del contenedor MP4. No solicita ni transcodifica muestras de audio. Debido a las diferencias entre reproductores, el soporte de `©lyr` con timestamps debe validarse en el reproductor de destino.
+
+## 3. Componentes
+
+```text
+src/gamdl_lyrics_refresh/
+├── __init__.py
+├── __main__.py
+├── auth.py
+├── cli.py
+├── core.py
+└── gamdl_adapter.py
+
+tests/
+├── test_core.py
+└── test_gamdl_contract.py
+
+.github/workflows/tests.yml
+```
+
+- `auth.py`: lee el YAML de Gamdl y crea `AppleMusicApi` con cookies, Wrapper v2 o Media User Token. Los secretos no se imprimen ni se serializan.
+- `gamdl_adapter.py`: adapta `MediaResolver`/`Song.get_lyrics()` y `Muxer.tag()`.
+- `core.py`: descubrimiento M4A, lectura de IDs, reglas TTML/LRC, escrituras atómicas y manejo por archivo.
+- `cli.py`: argumentos, selector de carpeta, ejecución async y resumen.
+- `tests/test_core.py`: pruebas deterministas con dependencias falsas.
+- `tests/test_gamdl_contract.py`: smoke test de los imports y métodos upstream.
+
+## 4. Flujo de procesamiento
+
+1. La CLI valida el directorio.
+2. Se enumeran archivos `.m4a` y se ordenan por ruta.
+3. Por pista, se lee `title_id`/ `cnID`.
+4. Si falta ID, se informa `missing_catalog_id`.
+5. Si existe TTML lateral válido y sincronizado, se parsea y se reutiliza.
+6. Si no existe TTML utilizable, se solicita `Song.get_lyrics()` mediante el adaptador.
+7. Se obtiene el XML original con `to_ttml()`; se crea el sidecar solo si falta, salvo reemplazo explícito.
+8. Se verifica `is_synced`; se convierte a LRC estricto.
+9. Sin `--apply`, se devuelve `planned`, sin escrituras.
+10. Con `--apply`, se llama a `Muxer.tag()` con el campo `lyrics` únicamente.
+11. Los errores de cada pista se aíslan y el lote continúa.
+
+## 5. Política de escritura
+
+- Preview es el modo predeterminado.
+- `--apply` habilita la actualización del M4A y creación de TTML.
+- El sidecar TTML existente no se sobrescribe por defecto, incluso si no puede parsearse.
+- `--overwrite-ttml` permite reemplazar el sidecar con el XML descargado en esa ejecución.
+- El TTML faltante se escribe en temporal en el mismo directorio y se publica sin reemplazo accidental; para reemplazo explícito se usa `os.replace()`.
+- La actualización del M4A es in-place y no crea copia de seguridad automática.
+
+Antes de usar sobre una biblioteca de gran tamaño, se recomienda hacer backup/copia de prueba y ejecutar `--limit 2` para revisar el reproductor de destino.
+
+## 6. Autenticación y configuración
+
+Se respeta `GAMDL_CONFIG` y, de lo contrario, `gamdl.cli.config.models.config_path()`. No se crean archivos paralelos de credenciales.
+
+Métodos admitidos:
+
+- `cookies`: archivo Netscape con `media-user-token`.
+- `wrapper`: Wrapper v2 local.
+- `media-user-token`: token almacenado en la configuración de Gamdl.
+
+La clave privada de Wrapper debe permanecer accesible solo desde el equipo local. No debe exponerse a redes no confiables. Esta herramienta nunca requiere ingresar contraseña de Apple en sus propios argumentos.
+
+## 7. uv y versiones
+
+`pyproject.toml` declara:
+
+- Python `>=3.10,<3.15`.
+- `gamdl>=4.1.3,<5.0`.
+- `pytest` en el grupo de desarrollo.
+- Punto de entrada `gamdl-lyrics-refresh`.
+
+`.python-version` selecciona Python 3.13. El entorno `.venv` del proyecto es independiente de los entornos de herramientas que el usuario ya pueda tener en uv.
+
+Instalación:
+
+```powershell
+uv python install 3.13
+uv sync --all-groups
+uv run pytest -q
+```
+
+## 8. Pruebas y CI
+
+Las pruebas unitarias simulan lector nativo, proveedor de TTML y etiquetador. No incluyen canciones, no contactan a Apple y no necesitan DRM. Verifican ID largo, preview, sidecar existente/faltante, rechazo de LRC no sincronizado, y fallback del lector.
+
+El smoke test real se omite únicamente cuando no existe Gamdl en el entorno. CI instala el proyecto en `windows-latest` y `ubuntu-latest` y ejecuta las pruebas y `--help`.
+
+## 9. Limitaciones conocidas
+
+1. Solo M4A en esta versión.
+2. Sin `cnID` legible no se puede garantizar la identidad del recurso; se omite el archivo.
+3. Disponibilidad TTML y localización dependen de Apple Music, storefront y cuenta.
+4. El LRC incrustado depende de que el reproductor interprete timestamps en `©lyr`.
+5. La API privada de letras puede cambiar independientemente de Gamdl.
+6. No se realiza backup automático; es esencial comenzar con copias y lote pequeño.
+
+## 10. Cambios de primera entrega
+
+- Proyecto independiente gestionado por uv y entry point de consola.
+- Lector de catálogo MP4 e integración con Gamdl 4.x.
+- Recuperación TTML sin descargar audio.
+- LRC sincronizado estricto y escritura solo de `©lyr`.
+- Creación TTML condicional y política explícita de reemplazo.
+- Autenticación reutilizada desde la configuración de Gamdl.
+- Selector gráfico, preview, límites de lote, pruebas y CI Windows/Linux.
