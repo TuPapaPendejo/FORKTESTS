@@ -1,0 +1,25 @@
+[project]
+name = "gamdl-lyrics-refresh"
+version = "0.1.0"
+description = "Refresh synchronized Apple Music lyrics in existing Gamdl M4A files without downloading audio."
+readme = "README.md"
+requires-python = ">=3.10,<3.15"
+dependencies = ["gamdl>=4.1.3,<5.0"]
+
+[project.scripts]
+gamdl-lyrics-refresh = "gamdl_lyrics_refresh.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8.3,<9"]
+
+[build-system]
+requires = ["hatchling>=1.26,<2"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/gamdl_lyrics_refresh"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+addopts = "-ra"
