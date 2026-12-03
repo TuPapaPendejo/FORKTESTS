@@ -21,12 +21,27 @@ No intenta adivinar la pista por nombre, artista o álbum. Los M4A sin un `cnID`
 
 - Windows 10 IoT Enterprise LTSC 2021 x64 (objetivo principal).
 - [uv](https://docs.astral.sh/uv/) en `PATH`.
-- Python 3.13 administrado por uv (seleccionado por `.python-version`).
+- Python 3.14 administrado por uv (seleccionado por `.python-version`).
 - Gamdl 4.x y sus dependencias nativas instaladas dentro del entorno del proyecto.
 - Autenticación Apple Music configurada con Wrapper v2, Cookies Netscape o Media User Token.
 - Conectividad a Apple Music.
 
-Gamdl 4.x requiere Python 3.10 o posterior. El proyecto fija `>=3.10,<3.15` para mantenerse dentro de la gama de Python declarada por la versión de Gamdl revisada. El entorno local de este proyecto es independiente de cualquier `uv tool install gamdl` existente.
+Gamdl 4.x requiere Python 3.10 o posterior. El proyecto conserva el rango de compatibilidad `>=3.10,<3.15`, pero selecciona Python 3.14 como versión predeterminada mediante `.python-version`. GitHub Actions también valida Python 3.14 en Windows y Ubuntu. No se fuerza Python 3.13 ni se necesita instalarlo para este proyecto. El entorno local del proyecto es independiente de cualquier `uv tool install gamdl` existente.
+
+### Python 3.14: Opción B. Mi recomendación: adaptar el proyecto a Python 3.14.
+
+Esta es la configuración recomendada para este repositorio. El archivo `.python-version` selecciona Python 3.14 para `uv sync` y `uv run`; el workflow de CI usa esa misma versión para evitar diferencias entre el entorno local y la validación automática.
+
+Si Python 3.14 ya está instalado y administrado por uv, no necesitas volver a instalarlo. En PowerShell ejecuta:
+
+```powershell
+uv python pin 3.14
+uv sync --all-groups
+uv run python --version
+uv run gamdl --version
+```
+
+La restricción `requires-python = ">=3.10,<3.15"` se conserva para no limitar el paquete a una sola versión de Python. La versión fijada por el repositorio es 3.14; el rango de compatibilidad del paquete sigue siendo más amplio.
 
 Para el flujo habitual no se requiere FFmpeg, FFprobe, Rust ni DRM. Si uv no consigue una rueda binaria y compila Gamdl desde fuentes, aplican los requisitos de compilación del propio Gamdl.
 
@@ -37,9 +52,8 @@ En PowerShell:
 ```powershell
 git clone https://github.com/TuPapaPendejo/FORKTESTS.git
 Set-Location FORKTESTS
-git switch feature/gamdl-lyrics-refresh
 
-uv python install 3.13
+uv python install 3.14
 uv sync --all-groups
 
 uv run gamdl --version
@@ -121,6 +135,12 @@ uv run gamdl-lyrics-refresh --folder "D:\Música\Apple Music" --apply
 El LRC se almacena en el átomo de letras `©lyr`. La interpretación de sus marcas temporales depende del soporte del reproductor; conviene probar primero en el reproductor de destino.
 
 El TTML lateral conserva el XML original devuelto por Apple/Gamdl, no se reconstruye desde LRC.
+
+### Registro de errores por archivo
+
+Cuando uno o más archivos terminan con estado `error`, la herramienta crea `gamdl-lyrics-refresh-errors.log` en la raíz de la carpeta seleccionada. Cada entrada incluye el estado, el detalle de la excepción y la **ruta absoluta completa** del M4A afectado. El archivo de log solo se crea si la ejecución contiene errores de procesamiento; si una ejecución posterior termina sin errores, se elimina el log anterior para que no se confunda con el resultado actual.
+
+El registro incluye errores aislados por archivo, por ejemplo fallos al leer metadatos, escribir el TTML o actualizar el tag. Los estados de omisión previstos —como `missing_catalog_id`, `lyrics_unavailable` o `unsynchronized`— no se registran como errores. Los errores globales de autenticación o configuración ocurren antes del procesamiento por archivo, se muestran en la consola y terminan con código de salida `2`; los errores de archivo producen código de salida `1`. Si no hay errores por archivo, no se conserva ningún log de errores.
 
 ## Pruebas y documentación
 

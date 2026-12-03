@@ -90,6 +90,7 @@ src/gamdl_lyrics_refresh/
 
 tests/
 ├── test_core.py
+├── test_cli.py
 └── test_gamdl_contract.py
 
 .github/workflows/tests.yml
@@ -100,6 +101,7 @@ tests/
 - `core.py`: descubrimiento M4A, lectura de IDs, reglas TTML/LRC, escrituras atómicas y manejo por archivo.
 - `cli.py`: argumentos, selector de carpeta, ejecución async y resumen.
 - `tests/test_core.py`: pruebas deterministas con dependencias falsas.
+- `tests/test_cli.py`: pruebas de creación, contenido y limpieza del log por archivo.
 - `tests/test_gamdl_contract.py`: smoke test de los imports y métodos upstream.
 
 ## 4. Flujo de procesamiento
@@ -115,6 +117,7 @@ tests/
 9. Sin `--apply`, se devuelve `planned`, sin escrituras.
 10. Con `--apply`, se llama a `Muxer.tag()` con el campo `lyrics` únicamente.
 11. Los errores de cada pista se aíslan y el lote continúa.
+12. Al terminar, la CLI escribe un log únicamente para resultados con estado `error`, incluyendo la ruta absoluta de cada M4A afectado.
 
 ## 5. Política de escritura
 
@@ -148,12 +151,12 @@ La clave privada de Wrapper debe permanecer accesible solo desde el equipo local
 - `pytest` en el grupo de desarrollo.
 - Punto de entrada `gamdl-lyrics-refresh`.
 
-`.python-version` selecciona Python 3.13. El entorno `.venv` del proyecto es independiente de los entornos de herramientas que el usuario ya pueda tener en uv.
+`.python-version` selecciona Python 3.14 y GitHub Actions valida esa misma versión en Windows y Ubuntu. El entorno `.venv` del proyecto es independiente de los entornos de herramientas que el usuario ya pueda tener en uv.
 
 Instalación:
 
 ```powershell
-uv python install 3.13
+uv python install 3.14
 uv sync --all-groups
 uv run pytest -q
 ```
@@ -164,7 +167,20 @@ Las pruebas unitarias simulan lector nativo, proveedor de TTML y etiquetador. No
 
 El smoke test real se omite únicamente cuando no existe Gamdl en el entorno. CI instala el proyecto en `windows-latest` y `ubuntu-latest` y ejecuta las pruebas y `--help`.
 
-## 9. Limitaciones conocidas
+## 9. Registro de errores por archivo
+
+El componente CLI crea el archivo `gamdl-lyrics-refresh-errors.log` en la carpeta raíz seleccionada únicamente cuando la lista de resultados contiene uno o más estados `error`.
+
+Cada bloque de error contiene:
+- Estado `ERROR`.
+- Ruta absoluta del M4A (`Path.resolve()`).
+- Detalle concreto de la excepción o del fallo.
+
+El informe se crea mediante archivo temporal en el mismo directorio y publicación atómica con `os.replace()`, para evitar dejar un log parcialmente escrito. Al iniciar una ejecución se elimina un informe previo; al terminar, si no hubo errores de archivo, el log no existe. Los estados de omisión normales (`missing_catalog_id`, `lyrics_unavailable` y `unsynchronized`) no se consideran fallos y no aparecen en este log. Los fallos de renderizado y el resultado LRC vacío sí se clasifican como `error`, ya que impiden completar el trabajo sobre esa pista.
+
+La ejecución continúa con las demás pistas. Si hubo errores por archivo, el programa termina con código `1`; los fallos globales de autenticación/configuración terminan con código `2` y se informan en consola, no en el log por archivo.
+
+## 10. Limitaciones conocidas
 
 1. Solo M4A en esta versión.
 2. Sin `cnID` legible no se puede garantizar la identidad del recurso; se omite el archivo.
@@ -173,7 +189,7 @@ El smoke test real se omite únicamente cuando no existe Gamdl en el entorno. CI
 5. La API privada de letras puede cambiar independientemente de Gamdl.
 6. No se realiza backup automático; es esencial comenzar con copias y lote pequeño.
 
-## 10. Cambios de primera entrega
+## 11. Cambios de primera entrega
 
 - Proyecto independiente gestionado por uv y entry point de consola.
 - Lector de catálogo MP4 e integración con Gamdl 4.x.

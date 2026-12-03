@@ -7,6 +7,8 @@ import asyncio
 import os
 import subprocess
 import sys
+import tempfile
+from datetime import datetime
 from collections import Counter
 from pathlib import Path
 
@@ -15,6 +17,7 @@ from .auth import AuthenticationConfigurationError, create_apple_music_api
 from .core import RefreshResult, refresh_directory
 
 DEFAULT_FOLDER = Path(r"D:\Pruebas")
+ERROR_LOG_NAME = "gamdl-lyrics-refresh-errors.log"
 
 
 def _choose_folder(initial: Path) -> Path | None:
@@ -116,6 +119,46 @@ def _build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _write_error_log(results: list[RefreshResult], folder: Path) -> Path | None:
+    """Write only per-file errors to an atomic log in the selected root folder.
+
+    Deliberate skips (for example missing catalog IDs or unsynchronized lyrics)
+    are not errors and are therefore excluded. A clean run removes a stale log.
+    """
+    root = Path(folder).expanduser().resolve()
+    log_path = root / ERROR_LOG_NAME
+    errors = [result for result in results if result.status == "error"]
+
+    if not errors:
+        log_path.unlink(missing_ok=True)
+        return None
+
+    root.mkdir(parents=True, exist_ok=True)
+    generated = datetime.now().astimezone().isoformat(timespec="seconds")
+    lines = [
+        "Gamdl Lyrics Refresh - per-file error report",
+        f"Generated: {generated}",
+        "",
+    ]
+    for result in errors:
+        absolute_path = result.path.expanduser().resolve()
+        lines.extend(("[ERROR]", f"File: {absolute_path}", f"Detail: {result.detail}", ""))
+
+    fd, temporary_name = tempfile.mkstemp(
+        prefix=".gamdl-lyrics-errors-", suffix=".tmp", dir=root
+    )
+    temporary = Path(temporary_name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as stream:
+            stream.write("\n".join(lines))
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, log_path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+    return log_path
+
 def _print_results(results: list[RefreshResult], *, apply: bool) -> None:
     print()
     print("Mode:            " + ("APPLY" if apply else "PREVIEW (no files changed)"))
@@ -140,6 +183,15 @@ def _print_results(results: list[RefreshResult], *, apply: bool) -> None:
 
 def _run_async(args: argparse.Namespace, folder: Path) -> int:
     async def run() -> int:
+        # Remove an earlier report so it cannot be mistaken for this run's result.
+        try:
+            _write_error_log([], folder)
+        except OSError as exc:
+            print(
+                f"Warning: could not clear previous error log: {type(exc).__name__}: {exc}",
+                file=sys.stderr,
+            )
+
         api = await create_apple_music_api(args.config)
         try:
             from .gamdl_adapter import AppleMusicLyricsFetcher, GamdlMp4TagWriter
@@ -155,7 +207,18 @@ def _run_async(args: argparse.Namespace, folder: Path) -> int:
             )
         finally:
             await api.aclose()
+        try:
+            error_log = _write_error_log(results, folder)
+        except OSError as exc:
+            error_log = None
+            print(
+                f"Could not write per-file error log: {type(exc).__name__}: {exc}",
+                file=sys.stderr,
+            )
+
         _print_results(results, apply=args.apply)
+        if error_log is not None:
+            print(f"Error log: {error_log}")
         return 1 if any(result.status == "error" for result in results) else 0
 
     try:

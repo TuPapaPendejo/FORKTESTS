@@ -1,5 +1,15 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- Log `gamdl-lyrics-refresh-errors.log` solo cuando uno o más archivos presentan errores de procesamiento; cada entrada incluye la ruta absoluta completa y el detalle del fallo.
+- Pruebas para verificar que el log excluye archivos actualizados u omitidos y que se elimina cuando la ejecución actual no contiene errores.
+
+### Changed
+- Python 3.14 queda fijado como versión predeterminada en `.python-version` y en GitHub Actions para Windows y Ubuntu; el rango de compatibilidad del paquete permanece en `>=3.10,<3.15`.
+- Los fallos del renderizador LRC se clasifican como errores de archivo, no como una omisión por falta de sincronización.
+
 ## [0.1.0] - 2026-12-02
 
 ### Added
