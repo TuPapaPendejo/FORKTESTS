@@ -71,23 +71,46 @@ def read_catalog_id(path: Path, *, native: Any | None = None) -> str | None:
     fallback reader is used only when a particular Gamdl build exposes it.
     """
     native = native if native is not None else _default_native()
+    reader_error: Exception | None = None
     try:
         tags = native.read_mp4_organize_tags(str(path))
         if isinstance(tags, dict):
             catalog_id = _normalise_catalog_id(tags.get("title_id"))
             if catalog_id:
                 return catalog_id
-    except Exception:
+    except Exception as exc:
         # A fallback may still be able to inspect the cnID atom in a damaged or
         # unusual metadata layout. Never infer an ID from the filename.
-        pass
+        reader_error = exc
 
     fallback = getattr(native, "read_mp4_title_id", None)
     if callable(fallback):
         try:
-            return _normalise_catalog_id(fallback(str(path)))
-        except Exception:
-            return None
+            catalog_id = _normalise_catalog_id(fallback(str(path)))
+        except Exception as exc:
+            if reader_error is not None:
+                raise RuntimeError(
+                    "Gamdl MP4 metadata readers failed: "
+                    f"{type(reader_error).__name__} in the primary reader and "
+                    f"{type(exc).__name__} in the fallback reader."
+                ) from exc
+            raise RuntimeError(
+                f"Gamdl fallback MP4 metadata reader failed ({type(exc).__name__})."
+            ) from exc
+        if catalog_id:
+            return catalog_id
+        if reader_error is not None:
+            raise RuntimeError(
+                "Gamdl primary MP4 metadata reader failed "
+                f"({type(reader_error).__name__}) and the fallback returned no catalog ID."
+            ) from reader_error
+        return None
+
+    if reader_error is not None:
+        raise RuntimeError(
+            f"Gamdl native MP4 metadata reader failed ({type(reader_error).__name__}): "
+            f"{reader_error}"
+        ) from reader_error
     return None
 
 
