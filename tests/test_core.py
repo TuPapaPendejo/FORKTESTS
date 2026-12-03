@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from gamdl_lyrics_refresh.core import read_catalog_id, refresh_file, scan_m4a_files
+from gamdl_lyrics_refresh.core import read_catalog_id, refresh_directory, refresh_file, scan_m4a_files
 
 
 class FakeNative:
@@ -307,3 +307,29 @@ def test_optional_native_title_id_fallback_is_supported(tmp_path: Path):
             return "6805195215"
 
     assert read_catalog_id(audio, native=FallbackNative()) == "6805195215"
+
+
+def test_metadata_reader_failure_is_recorded_as_a_file_error(tmp_path: Path):
+    audio = tmp_path / "locked.m4a"
+    audio.write_bytes(b"placeholder")
+
+    class BrokenNative:
+        def read_mp4_organize_tags(self, _path: str):
+            raise PermissionError("file is locked")
+
+    async def fetch(_catalog_id: str):
+        pytest.fail("A failed metadata read must not trigger a lyrics request")
+
+    results = __import__("asyncio").run(
+        refresh_directory(
+            tmp_path,
+            fetch_lyrics=fetch,
+            tag_lyrics=lambda _path, _lyric: None,
+            apply=False,
+            native=BrokenNative(),
+        )
+    )
+
+    assert len(results) == 1
+    assert results[0].status == "error"
+    assert "PermissionError" in results[0].detail
