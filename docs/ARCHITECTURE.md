@@ -157,9 +157,28 @@ Selección del intérprete e instalación:
 
 `.python-version` fija Python 3.14, pero `uv python pin 3.14` solo escribe esa selección; no descarga Python.
 
-- Si Python 3.14 ya está administrado por uv: `uv python list --only-installed`, `uv python pin 3.14` y `uv sync --all-groups`.
-- Si Python 3.14 ya está instalado por fuera de uv: obtén la ruta con `py -3.14 -c "import sys; print(sys.executable)"`, fija el proyecto y ejecuta `uv sync --python "$Python314" --all-groups` en PowerShell.
-- Si no existe una instalación utilizable: `uv python install 3.14` y después `uv sync --all-groups`.
+**Si Python 3.14 ya está administrado por uv**, ejecuta:
+
+```powershell
+uv python list --only-installed
+uv python pin 3.14
+uv sync --all-groups
+```
+
+**Si ya está instalado por fuera de uv**, selecciónalo por su ruta real:
+
+```powershell
+$Python314 = py -3.14 -c "import sys; print(sys.executable)"
+uv python pin 3.14
+uv sync --python "$Python314" --all-groups
+```
+
+**Si no existe una instalación utilizable**, instala Python 3.14 con uv:
+
+```powershell
+uv python install 3.14
+uv sync --all-groups
+```
 
 En los tres casos, valida con `uv run python --version` y `uv run pytest -q`. El paquete mantiene `requires-python = ">=3.10,<3.15"`.
 

@@ -62,7 +62,7 @@ uv run python --version
 uv run gamdl --version
 ```
 
-Si `py -3.14` no está disponible, localiza `python.exe` de Python 3.14 y usa su ruta completa en `uv sync --python "C:\\ruta\\a\\python.exe" --all-groups`.
+Si `py -3.14` no está disponible, localiza `python.exe` de Python 3.14 y usa su ruta completa en `uv sync --python "C:/ruta/a/python.exe" --all-groups`.
 
 #### Caso 3: Python 3.14 no está instalado o uv no encuentra una instalación utilizable
 
@@ -75,7 +75,9 @@ uv run python --version
 uv run gamdl --version
 ```
 
-La restricción `requires-python = ">=3.10,<3.15"` se conserva para no limitar el paquete a una sola versión de Python. Python 3.14 es la selección predeterminada del repositorio, mientras que el rango de compatibilidad del paquete sigue siendo más amplio. La instalación administrada por uv es opcional cuando ya existe un intérprete 3.14 utilizable.no se requiere FFmpeg, FFprobe, Rust ni DRM. Si uv no consigue una rueda binaria y compila Gamdl desde fuentes, aplican los requisitos de compilación del propio Gamdl.
+La restricción `requires-python = ">=3.10,<3.15"` se conserva para no limitar el paquete a una sola versión de Python. Python 3.14 es la selección predeterminada del repositorio, mientras que el rango de compatibilidad del paquete sigue siendo más amplio. La instalación administrada por uv es opcional cuando ya existe un intérprete 3.14 utilizable.
+
+Para el flujo habitual no se requiere FFmpeg, FFprobe, Rust ni DRM. Si uv no consigue una rueda binaria y compila Gamdl desde fuentes, aplican los requisitos de compilación del propio Gamdl.
 
 ## Instalación en Windows
 

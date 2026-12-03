@@ -34,5 +34,8 @@ jobs:
       - name: Run unit and Gamdl API contract tests
         run: uv run pytest -q
 
+      - name: Verify CLI package version
+        run: uv run gamdl-lyrics-refresh --version
+
       - name: Verify CLI entry point
         run: uv run gamdl-lyrics-refresh --help
