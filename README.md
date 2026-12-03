@@ -1,5 +1,8 @@
 # Gamdl Lyrics Refresh
 
+**Versión estable: 1.0.0** · [Ver release](https://github.com/TuPapaPendejo/FORKTESTS/releases/tag/v1.0.0)
+
+
 Herramienta para **actualizar las letras sincronizadas de archivos M4A descargados previamente con Gamdl 4.x**, sin volver a descargar el audio. Lee el identificador de catálogo del átomo MP4 `cnID`, consulta únicamente el recurso TTML de letras de Apple Music, incrusta LRC de línea sincronizada en el metadato `©lyr` y crea el TTML lateral si falta.
 
 > **Seguridad por defecto:** la ejecución normal solo previsualiza. Para modificar archivos se requiere `--apply`. Los TTML existentes se conservan; para reemplazarlos se requiere `--overwrite-ttml`.
@@ -21,39 +24,69 @@ No intenta adivinar la pista por nombre, artista o álbum. Los M4A sin un `cnID`
 
 - Windows 10 IoT Enterprise LTSC 2021 x64 (objetivo principal).
 - [uv](https://docs.astral.sh/uv/) en `PATH`.
-- Python 3.14 administrado por uv (seleccionado por `.python-version`).
+- Python 3.14, administrado por uv o instalado previamente en Windows y detectable/seleccionable por uv.
 - Gamdl 4.x y sus dependencias nativas instaladas dentro del entorno del proyecto.
 - Autenticación Apple Music configurada con Wrapper v2, Cookies Netscape o Media User Token.
 - Conectividad a Apple Music.
 
 Gamdl 4.x requiere Python 3.10 o posterior. El proyecto conserva el rango de compatibilidad `>=3.10,<3.15`, pero selecciona Python 3.14 como versión predeterminada mediante `.python-version`. GitHub Actions también valida Python 3.14 en Windows y Ubuntu. No se fuerza Python 3.13 ni se necesita instalarlo para este proyecto. El entorno local del proyecto es independiente de cualquier `uv tool install gamdl` existente.
 
-### Python 3.14: Opción B. Mi recomendación: adaptar el proyecto a Python 3.14.
+### Opción B. Mi recomendación: adaptar el proyecto a Python 3.14.
 
-Esta es la configuración recomendada para este repositorio. El archivo `.python-version` selecciona Python 3.14 para `uv sync` y `uv run`; el workflow de CI usa esa misma versión para evitar diferencias entre el entorno local y la validación automática.
+El archivo `.python-version` ya fija Python 3.14. **Fijar una versión y descargar un intérprete son operaciones distintas**: `uv python pin 3.14` escribe la selección en `.python-version`, pero no instala Python. `uv` puede reutilizar una instalación compatible que ya encuentre en el equipo.
 
-Si Python 3.14 ya está instalado y administrado por uv, no necesitas volver a instalarlo. En PowerShell ejecuta:
+#### Caso 1: Python 3.14 ya está instalado y administrado por uv
+
+Comprueba las versiones que uv ya administra y sincroniza el proyecto:
 
 ```powershell
+uv python list --only-installed
 uv python pin 3.14
 uv sync --all-groups
 uv run python --version
 uv run gamdl --version
 ```
 
-La restricción `requires-python = ">=3.10,<3.15"` se conserva para no limitar el paquete a una sola versión de Python. La versión fijada por el repositorio es 3.14; el rango de compatibilidad del paquete sigue siendo más amplio.
+No ejecutes `uv python install 3.14` si la versión ya está disponible y quieres reutilizarla.
 
-Para el flujo habitual no se requiere FFmpeg, FFprobe, Rust ni DRM. Si uv no consigue una rueda binaria y compila Gamdl desde fuentes, aplican los requisitos de compilación del propio Gamdl.
+#### Caso 2: Python 3.14 ya está instalado por fuera de uv
+
+Por ejemplo, mediante python.org, winget u otro instalador. Comprueba que el lanzador de Windows lo encuentre y pasa a uv la ruta exacta del intérprete para evitar que seleccione otra instalación:
+
+```powershell
+py -3.14 --version
+$Python314 = py -3.14 -c "import sys; print(sys.executable)"
+uv python pin 3.14
+uv sync --python "$Python314" --all-groups
+uv run python --version
+uv run gamdl --version
+```
+
+Si `py -3.14` no está disponible, localiza `python.exe` de Python 3.14 y usa su ruta completa en `uv sync --python "C:\\ruta\\a\\python.exe" --all-groups`.
+
+#### Caso 3: Python 3.14 no está instalado o uv no encuentra una instalación utilizable
+
+En ese caso, instala la versión administrada por uv y sincroniza las dependencias:
+
+```powershell
+uv python install 3.14
+uv sync --all-groups
+uv run python --version
+uv run gamdl --version
+```
+
+La restricción `requires-python = ">=3.10,<3.15"` se conserva para no limitar el paquete a una sola versión de Python. Python 3.14 es la selección predeterminada del repositorio, mientras que el rango de compatibilidad del paquete sigue siendo más amplio. La instalación administrada por uv es opcional cuando ya existe un intérprete 3.14 utilizable.no se requiere FFmpeg, FFprobe, Rust ni DRM. Si uv no consigue una rueda binaria y compila Gamdl desde fuentes, aplican los requisitos de compilación del propio Gamdl.
 
 ## Instalación en Windows
 
 En PowerShell:
 
 ```powershell
-git clone https://github.com/TuPapaPendejo/FORKTESTS.git
+git clone --branch v1.0.0 --depth 1 https://github.com/TuPapaPendejo/FORKTESTS.git
 Set-Location FORKTESTS
 
-uv python install 3.14
+# Sigue uno de los tres casos de selección/instalación de Python indicados arriba.
+# Después de seleccionar Python 3.14:
 uv sync --all-groups
 
 uv run gamdl --version
@@ -153,13 +186,19 @@ uv run pytest -q
 
 La suite contiene pruebas offline del escaneo, IDs largos, reuso/creación de TTML, preview, sobrescritura y LRC sincronizado. El smoke test de contrato importa las interfaces reales de Gamdl; se omite localmente cuando Gamdl no está instalado. GitHub Actions lo ejecuta en Windows y Ubuntu instalando las dependencias reales.
 
-La documentación técnica ampliada está en [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). El historial de cambios está en [CHANGELOG.md](CHANGELOG.md).
+La documentación técnica ampliada está en [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). La guía de desinstalación completa está en [docs/UNINSTALL.md](docs/UNINSTALL.md). El historial de cambios está en [CHANGELOG.md](CHANGELOG.md).
 
 ## Limitaciones y precauciones
 
-- Esta primera versión procesa solo M4A; no MP3, MP4 genérico ni vídeo.
+- La versión 1.0.0 procesa solo M4A; no MP3, MP4 genérico ni vídeo.
 - No intenta recuperar el ID desde el título o el nombre de archivo.
 - La disponibilidad de TTML, locale y sincronización depende de Apple Music y del storefront.
 - `©lyr` puede contener timestamps LRC, pero no todos los reproductores muestran ese átomo como letras sincronizadas.
 - No crea backup M4A automático. Haz una copia de las pistas de prueba antes de la primera ejecución con `--apply`.
 - El escritor de etiquetas puede modificar la estructura del contenedor MP4, aunque no se solicita recodificación de audio.
+
+## Desinstalación
+
+La herramienta se ejecuta desde el entorno virtual local del repositorio mediante `uv run`; no instala un ejecutable global, servicio de Windows ni tarea programada. Para eliminarla, borra el clon del repositorio y su entorno `.venv`. Antes, revisa los logs, sidecars TTML y cambios de metadatos que quieras conservar.
+
+Sigue la [guía de desinstalación completa](docs/UNINSTALL.md). **No desinstales Python 3.14, uv ni tu instalación independiente de `uv tool install gamdl` como parte de este procedimiento**: pueden ser compartidos con otros proyectos.

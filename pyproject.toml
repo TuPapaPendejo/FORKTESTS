@@ -1,6 +1,6 @@
 [project]
 name = "gamdl-lyrics-refresh"
-version = "0.1.0"
+version = "1.0.0"
 description = "Refresh synchronized Apple Music lyrics in existing Gamdl M4A files without downloading audio."
 readme = "README.md"
 requires-python = ">=3.10,<3.15"

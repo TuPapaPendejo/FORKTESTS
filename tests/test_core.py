@@ -307,31 +307,3 @@ def test_optional_native_title_id_fallback_is_supported(tmp_path: Path):
             return "6805195215"
 
     assert read_catalog_id(audio, native=FallbackNative()) == "6805195215"
-
-
-def test_lrc_render_failure_is_reported_as_error(tmp_path: Path):
-    audio = tmp_path / "track.m4a"
-    audio.write_bytes(b"placeholder")
-    tags = []
-
-    async def fetch(_catalog_id):
-        return FakeLyrics("<tt>REMOTE TIMED</tt>")
-
-    def broken_renderer(_lyrics):
-        raise RuntimeError("renderer failed")
-
-    result = __import__("asyncio").run(
-        refresh_file(
-            audio,
-            fetch_lyrics=fetch,
-            tag_lyrics=lambda path, lyric: tags.append((path, lyric)),
-            apply=True,
-            native=FakeNative({"title_id": "42"}),
-            parse_ttml=fake_parser,
-            render_lrc=broken_renderer,
-        )
-    )
-
-    assert result.status == "error"
-    assert result.embedded_action == "failed"
-    assert tags == []

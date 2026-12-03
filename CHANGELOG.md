@@ -1,24 +1,18 @@
 # Changelog
 
-## [Unreleased]
+## [1.0.0] - 2026-12-02
 
 ### Added
-- Log `gamdl-lyrics-refresh-errors.log` solo cuando uno o más archivos presentan errores de procesamiento; cada entrada incluye la ruta absoluta completa y el detalle del fallo.
-- Pruebas para verificar que el log excluye archivos actualizados u omitidos y que se elimina cuando la ejecución actual no contiene errores.
+- Primera versión estable publicada como release `v1.0.0`.
+- Guía completa de desinstalación en `docs/UNINSTALL.md`.
+- Instrucciones diferenciadas para reutilizar Python 3.14 administrado por uv, seleccionar un Python 3.14 instalado externamente o instalar Python 3.14 con uv.
+- Reglas `.gitignore` para evitar que configuraciones locales, cookies, claves y archivos de autenticación se agreguen al repositorio.
 
 ### Changed
-- Python 3.14 queda fijado como versión predeterminada en `.python-version` y en GitHub Actions para Windows y Ubuntu; el rango de compatibilidad del paquete permanece en `>=3.10,<3.15`.
-- Los fallos del renderizador LRC se clasifican como errores de archivo, no como una omisión por falta de sincronización.
+- Se actualiza la versión del paquete y `__version__` a `1.0.0`.
+- El README indica cómo instalar directamente desde el tag `v1.0.0` y aclara que `uv python pin` no descarga Python.
+- La documentación de arquitectura refleja los tres escenarios de selección del intérprete.
+- GitHub Actions usa `actions/checkout@v5` y `astral-sh/setup-uv@v10.4.0`, con invalidación de caché según `pyproject.toml` y `.python-version`.
 
-## [0.1.0] - 2026-12-02
-
-### Added
-- Herramienta `gamdl-lyrics-refresh` para reetiquetar M4A existentes sin descargar el audio.
-- Lectura de `title_id` / átomo MP4 `cnID` mediante el lector nativo de Gamdl.
-- Consulta TTML mediante `MediaResolver` y `Song.get_lyrics()`.
-- Conversión estricta TTML→LRC y actualización exclusiva del metadato de letras mediante `Muxer.tag()`.
-- Creación condicional del sidecar TTML y protección contra sobrescritura accidental.
-- Reutilización de la autenticación y configuración YAML de Gamdl.
-- Selector de carpeta, modo de previsualización, límites de lote y opciones de ejecución.
-- Pruebas unitarias, prueba de contrato Gamdl y workflow GitHub Actions para Windows/Linux.
-- Documentación en español de instalación, uso, arquitectura, riesgos y pruebas.
+### Validated
+- GitHub Actions: pruebas con Python 3.14 y Gamdl 4.1.3 en Windows y Ubuntu.

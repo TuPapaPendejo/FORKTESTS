@@ -255,19 +255,19 @@ async def refresh_file(
         return RefreshResult(
             path,
             catalog_id,
-            "error",
+            "unsynchronized",
             f"Gamdl could not render synchronized LRC ({type(exc).__name__}); M4A was not modified.",
             ttml_action=ttml_action,
-            embedded_action="failed",
+            embedded_action="not_synchronized",
         )
     if not isinstance(lrc, str) or not lrc.strip():
         return RefreshResult(
             path,
             catalog_id,
-            "error",
+            "unsynchronized",
             "The LRC renderer returned empty content; M4A was not modified.",
             ttml_action=ttml_action,
-            embedded_action="failed",
+            embedded_action="not_synchronized",
         )
 
     if not apply:

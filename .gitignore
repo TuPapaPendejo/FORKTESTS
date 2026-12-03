@@ -7,3 +7,18 @@ __pycache__/
 .coverage
 htmlcov/
 uv.lock
+
+# Local configuration and Apple Music authentication material
+.gamdl/
+.env
+.env.*
+!.env.example
+config.yml
+config.yaml
+cookies.txt
+cookies*.txt
+*.cookie
+*.cookies
+*.pem
+*.p12
+*.key

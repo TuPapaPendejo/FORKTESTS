@@ -2,7 +2,7 @@
 
 ## 1. Objetivo y límites de la primera entrega
 
-El objetivo es completar metadatos de letras de canciones ya descargadas, sin volver a recuperar segmentos ni solicitar el stream de audio. El programa procesa archivos `.m4a` existentes y se basa exclusivamente en los identificadores de catálogo guardados en los metadatos MP4.
+El objetivo de la versión estable 1.0.0 es completar metadatos de letras de canciones ya descargadas, sin volver a recuperar segmentos ni solicitar el stream de audio. El programa procesa archivos `.m4a` existentes y se basa exclusivamente en los identificadores de catálogo guardados en los metadatos MP4.
 
 El alcance se limita a:
 
@@ -153,13 +153,17 @@ La clave privada de Wrapper debe permanecer accesible solo desde el equipo local
 
 `.python-version` selecciona Python 3.14 y GitHub Actions valida esa misma versión en Windows y Ubuntu. El entorno `.venv` del proyecto es independiente de los entornos de herramientas que el usuario ya pueda tener en uv.
 
-Instalación:
+Selección del intérprete e instalación:
 
-```powershell
-uv python install 3.14
-uv sync --all-groups
-uv run pytest -q
-```
+`.python-version` fija Python 3.14, pero `uv python pin 3.14` solo escribe esa selección; no descarga Python.
+
+- Si Python 3.14 ya está administrado por uv: `uv python list --only-installed`, `uv python pin 3.14` y `uv sync --all-groups`.
+- Si Python 3.14 ya está instalado por fuera de uv: obtén la ruta con `py -3.14 -c "import sys; print(sys.executable)"`, fija el proyecto y ejecuta `uv sync --python "$Python314" --all-groups` en PowerShell.
+- Si no existe una instalación utilizable: `uv python install 3.14` y después `uv sync --all-groups`.
+
+En los tres casos, valida con `uv run python --version` y `uv run pytest -q`. El paquete mantiene `requires-python = ">=3.10,<3.15"`.
+
+Guía de desinstalación: [UNINSTALL.md](UNINSTALL.md).
 
 ## 8. Pruebas y CI
 
@@ -189,7 +193,7 @@ La ejecución continúa con las demás pistas. Si hubo errores por archivo, el p
 5. La API privada de letras puede cambiar independientemente de Gamdl.
 6. No se realiza backup automático; es esencial comenzar con copias y lote pequeño.
 
-## 11. Cambios de primera entrega
+## 11. Cambios incluidos en la versión estable 1.0.0
 
 - Proyecto independiente gestionado por uv y entry point de consola.
 - Lector de catálogo MP4 e integración con Gamdl 4.x.
