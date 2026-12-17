@@ -231,8 +231,8 @@ La versión 2.0.0 incorpora `src/gamdl_credits_refresh/` sin sustituir ni modifi
 - `core.py` descubre M4A y obtiene `title_id`/MP4 `cnID` mediante `gamdl._native.read_mp4_organize_tags()`.
 - `auth.py` lee la configuración existente de Gamdl y crea `AppleMusicApi` usando storefront `us` y language `en-US`.
 - `catalog.py` invoca el transporte autenticado `AppleMusicApi._get()` con `include[songs]=albums,artists,composers,genres,credits`. La relación `credits` no está documentada como método público estable de Gamdl ni como relación pública estable de Apple.
-- Ante HTTP 400/404/422 de esa relación o payload inválido, el adaptador recurre a `get_song()` para no perder los campos del catálogo público.
-- Los datos del álbum se completan con `get_album()` si faltan atributos como UPC, sello, copyright o totales; se almacenan en caché por ID durante la ejecución.
+- Ante HTTP 400/404/422 de esa relación o un payload inválido, el adaptador realiza una segunda solicitud mediante `_get()` al mismo recurso de canción, sin incluir la relación privada `credits` y manteniendo storefront `us` y locale `en-US`. De este modo, la sesión compartida conserva el locale de Lyrics sin cambiar el comportamiento regional de Credits.
+- Los datos del álbum se completan mediante `_get()` al recurso `/v1/catalog/us/albums/{id}` con locale `en-US` si faltan atributos como UPC, sello, copyright o totales; se almacenan en caché por ID durante la ejecución.
 - No se llama a `MediaResolver`, `Song.get_stream()`, playback, DRM, `Downloader` ni `Streamer`.
 
 ### 12.2 Sanitización y metadatos
