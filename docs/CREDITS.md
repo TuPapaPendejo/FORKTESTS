@@ -66,7 +66,7 @@ await api._get(
 )
 ```
 
-`_get` es un método interno de Gamdl, no una API pública estable. Se usa porque la API pública `get_song()` no declara un método `get_credits()` ni documenta la relación adicional. Si el servidor rechaza la relación privada con HTTP 400, 404 o 422, se intenta recuperar al menos los metadatos públicos con `api.get_song()`. Los errores de autenticación, límite de solicitudes y transporte no se ocultan.
+`_get` es un método interno de Gamdl, no una API pública estable. Se usa porque la API pública `get_song()` no declara un método `get_credits()` ni documenta la relación adicional. Si el servidor rechaza la relación privada con HTTP 400, 404 o 422, se repite la consulta del recurso de canción sin `credits`, manteniendo explícitamente storefront `us` y locale `en-US`. La recuperación de álbumes también usa el mismo transporte y los mismos parámetros regionales. Esto es importante en la CLI unificada: la instancia compartida de `AppleMusicApi` conserva el storefront/idioma configurado por Gamdl para Lyrics, mientras que Credits fija sus propias solicitudes a `us`/`en-US`. Los errores de autenticación, límite de solicitudes y transporte no se ocultan.
 
 La relación `credits` se interpreta como:
 - `relationships.credits.data`: categorías/conjuntos de créditos.
