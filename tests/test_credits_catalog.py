@@ -81,7 +81,7 @@ def test_404_uses_account_storefront_equivalent_without_changing_source_catalog_
 
         async def _get(self, path, *, operation, params):
             calls.append((path, operation, params))
-            if path == "/v1/catalog/us/songs/123":
+            if path in {"/v1/catalog/us/songs/123", "/v1/catalog/mx/songs/123"}:
                 raise FakeApiError(404)
             if path == "/v1/catalog/mx/songs":
                 return {"data": [{
@@ -112,6 +112,16 @@ def test_404_uses_account_storefront_equivalent_without_changing_source_catalog_
             "/v1/catalog/us/songs/123",
             "get_song_metadata_fallback",
             {"include[songs]": "albums,artists,composers,genres", "l": "en-US"},
+        ),
+        (
+            "/v1/catalog/mx/songs/123",
+            "get_song_metadata_and_credits",
+            {"include[songs]": "albums,artists,composers,genres,credits", "l": "es-MX"},
+        ),
+        (
+            "/v1/catalog/mx/songs/123",
+            "get_song_metadata_fallback",
+            {"include[songs]": "albums,artists,composers,genres", "l": "es-MX"},
         ),
         (
             "/v1/catalog/mx/songs",
