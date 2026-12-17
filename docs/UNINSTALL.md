@@ -1,4 +1,4 @@
-# Desinstalación completa — Gamdl M4A Metadata Utilities 3.0.0
+# Desinstalación completa — Gamdl M4A Metadata Utilities 3.0.1
 
 Esta guía elimina las tres CLI (**Gamdl Metadata Refresh**, **Gamdl Lyrics Refresh** y **Gamdl Credits Refresh**) del equipo sin borrar por accidente Python, uv, Gamdl global, credenciales compartidas ni archivos de música.
 
