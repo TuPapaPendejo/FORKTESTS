@@ -1,6 +1,6 @@
 # Gamdl Credits Refresh — documentación técnica y operativa
 
-**Estado:** módulo integrado en la distribución estable `2.0.0` de Gamdl M4A Metadata Utilities.  
+**Estado:** motor Credits integrado en la distribución `3.0.0` de Gamdl M4A Metadata Utilities; conserva su CLI individual `gamdl-credits-refresh`.  
 **Objetivo principal:** Windows 10 IoT Enterprise LTSC 2021 x64, `uv` y Python 3.14.  
 **Entrada predeterminada:** `D:\Pruebas`.
 
@@ -66,7 +66,7 @@ await api._get(
 )
 ```
 
-`_get` es un método interno de Gamdl, no una API pública estable. Se usa porque la API pública `get_song()` no declara un método `get_credits()` ni documenta la relación adicional. Si el servidor rechaza la relación privada con HTTP 400, 404 o 422, se intenta recuperar al menos los metadatos públicos con `api.get_song()`. Los errores de autenticación, límite de solicitudes y transporte no se ocultan.
+`_get` es un método interno de Gamdl, no una API pública estable. Se usa porque la API pública `get_song()` no declara un método `get_credits()` ni documenta la relación adicional. Si el servidor rechaza la relación privada con HTTP 400, 404 o 422, se repite la consulta del recurso de canción sin `credits`, manteniendo explícitamente storefront `us` y locale `en-US`. La recuperación de álbumes también usa el mismo transporte y los mismos parámetros regionales. Esto es importante en la CLI unificada: la instancia compartida de `AppleMusicApi` conserva el storefront/idioma configurado por Gamdl para Lyrics, mientras que Credits fija sus propias solicitudes a `us`/`en-US`. Los errores de autenticación, límite de solicitudes y transporte no se ocultan.
 
 La relación `credits` se interpreta como:
 - `relationships.credits.data`: categorías/conjuntos de créditos.
@@ -176,7 +176,7 @@ El repositorio selecciona Python 3.14 mediante `.python-version`. La selección 
 Desde PowerShell, en un clon nuevo:
 
 ```powershell
-git clone --branch Credits https://github.com/TuPapaPendejo/FORKTESTS.git
+git clone https://github.com/TuPapaPendejo/FORKTESTS.git
 Set-Location FORKTESTS
 uv python pin 3.14
 uv sync --all-groups
@@ -188,8 +188,8 @@ Para un clon existente:
 
 ```powershell
 git fetch origin
-git switch Credits
-git pull --ff-only origin Credits
+git switch main
+git pull --ff-only origin main
 uv sync --all-groups
 ```
 
@@ -294,3 +294,32 @@ GitHub Actions ejecuta pruebas y comprobaciones CLI en Windows y Ubuntu con Pyth
 5. `--overwrite-existing` no elimina campos antiguos que Apple haya dejado de devolver.
 6. La actualización in-place no incorpora backup automático.
 7. No se ha validado aún una ejecución autenticada sobre la biblioteca real del usuario; esa comprobación corresponde a la primera prueba local en `D:\Pruebas`.
+
+
+## 12. Uso de Credits Refresh desde la CLI unificada 3.0.0
+
+La CLI independiente gamdl-credits-refresh se conserva. También es posible ejecutar créditos junto con letras mediante gamdl-metadata-refresh.
+
+El comando unificado:
+- Escanea una carpeta una sola vez.
+- Lee cnID una sola vez por archivo y comparte el valor con Lyrics y Credits.
+- Reutiliza una única sesión autenticada AppleMusicApi.
+- Mantiene la consulta de Credits a storefront us y locale en-US, además del saneamiento JSON, mapeo de átomos y escritura Mutagen documentados en esta guía.
+
+Preview conjunto:
+
+~~~powershell
+uv run gamdl-metadata-refresh --folder "D:\Pruebas" --limit 2
+~~~
+
+Aplicación:
+
+~~~powershell
+uv run gamdl-metadata-refresh --folder "D:\Pruebas" --limit 2 --apply
+~~~
+
+--overwrite-existing conserva su alcance y requiere --apply. --overwrite-ttml controla exclusivamente los sidecars de letras. Ambos parámetros pueden combinarse de forma explícita.
+
+Cada M4A muestra resultados separados de Lyrics y Credits. Un error de letras no impide intentar recuperar los créditos ni a la inversa. El comando conjunto genera gamdl-metadata-refresh-errors.log cuando hay errores; las CLI individuales conservan sus propios logs.
+
+Consulta [UNIFIED-CLI.md](UNIFIED-CLI.md) para prerrequisitos, instalación, flujo, política de escritura, códigos de salida y migración.

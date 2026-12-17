@@ -32,18 +32,18 @@ async def fetch_song_metadata(
 
     Gamdl 4.x does not currently expose a dedicated public `get_credits`
     method. Its authenticated catalog client's `_get` transport is used with
-    the Apple Music web client's `include[songs]=...credits` relationship.
-    This is metadata-only. No MediaResolver, stream, asset URL, decryption,
-    downloader, or audio endpoint is called.
+    explicit US storefront / en-US locale parameters. This keeps Credits
+    behavior stable even when the shared API client was initialized with the
+    user's Gamdl locale for Lyrics Refresh.
 
-    Apple treats `credits` as an undocumented relationship; if it is omitted
-    or rejected by the service, the official public `get_song` API remains a
-    fallback for standard catalog metadata.
+    This is metadata-only. No MediaResolver, stream, asset URL, decryption,
+    downloader, or audio endpoint is called. If the private credits relationship
+    is rejected or absent, a second catalog-only request retrieves standard
+    song attributes using the same explicit storefront and locale.
     """
     song_id = str(catalog_id)
-    payload: dict[str, Any] | None = None
-
     private_get = getattr(api, "_get", None)
+
     if callable(private_get):
         try:
             payload = await private_get(
@@ -55,17 +55,29 @@ async def fetch_song_metadata(
                 },
             )
         except GamdlApiResponseError as exc:
-            # A missing/private relationship may be rejected by an API change;
-            # standard metadata should still be recoverable from public get_song.
             if getattr(exc, "status_code", None) not in {400, 404, 422}:
                 raise
             payload = None
 
-    resource = _first_resource(payload)
-    if resource is None or not isinstance(resource.get("attributes"), dict):
+        resource = _first_resource(payload)
+        if resource is None or not isinstance(resource.get("attributes"), dict):
+            payload = await private_get(
+                f"/v1/catalog/{STOREFRONT}/songs/{song_id}",
+                operation="get_song_metadata_fallback",
+                params={
+                    "include[songs]": "albums,artists,composers,genres",
+                    "l": LANGUAGE,
+                },
+            )
+            resource = _first_resource(payload)
+    else:
+        # Compatibility fallback for API implementations that do not expose
+        # Gamdl's authenticated transport. The supported Gamdl 4.x client does.
         public_get = getattr(api, "get_song", None)
         if not callable(public_get):
-            raise CatalogMetadataError("Gamdl API does not expose get_song().")
+            raise CatalogMetadataError(
+                "Gamdl API exposes neither its catalog transport nor get_song()."
+            )
         payload = await public_get(
             song_id,
             include="albums,artists,composers,genres",
@@ -76,7 +88,7 @@ async def fetch_song_metadata(
         return None
 
     # Album relationships may be sparse. Complete label, UPC, copyright and
-    # track/disc totals through the public album endpoint only when necessary.
+    # track/disc totals through the same US/en-US catalog transport only when needed.
     relationships = resource.get("relationships")
     album_relationship = relationships.get("albums") if isinstance(relationships, dict) else None
     album_data = album_relationship.get("data") if isinstance(album_relationship, dict) else None
@@ -108,7 +120,17 @@ async def fetch_song_metadata(
 
 
 async def fetch_album_metadata(api: Any, album_id: str) -> dict[str, Any] | None:
-    """Fetch album details only when the song response lacks its album data."""
+    """Fetch album details with the same fixed Credits storefront and locale."""
+    private_get = getattr(api, "_get", None)
+    if callable(private_get):
+        payload = await private_get(
+            f"/v1/catalog/{STOREFRONT}/albums/{str(album_id)}",
+            operation="get_album_metadata",
+            params={"l": LANGUAGE},
+        )
+        return _first_resource(payload)
+
+    # Compatibility path for API implementations without Gamdl's _get transport.
     getter = getattr(api, "get_album", None)
     if not callable(getter):
         return None

@@ -1,4 +1,4 @@
-# Diseño técnico — Gamdl Lyrics Refresh
+# Diseño técnico — Gamdl M4A Metadata Utilities
 
 ## 1. Objetivo y límites de la primera entrega
 
@@ -231,8 +231,8 @@ La versión 2.0.0 incorpora `src/gamdl_credits_refresh/` sin sustituir ni modifi
 - `core.py` descubre M4A y obtiene `title_id`/MP4 `cnID` mediante `gamdl._native.read_mp4_organize_tags()`.
 - `auth.py` lee la configuración existente de Gamdl y crea `AppleMusicApi` usando storefront `us` y language `en-US`.
 - `catalog.py` invoca el transporte autenticado `AppleMusicApi._get()` con `include[songs]=albums,artists,composers,genres,credits`. La relación `credits` no está documentada como método público estable de Gamdl ni como relación pública estable de Apple.
-- Ante HTTP 400/404/422 de esa relación o payload inválido, el adaptador recurre a `get_song()` para no perder los campos del catálogo público.
-- Los datos del álbum se completan con `get_album()` si faltan atributos como UPC, sello, copyright o totales; se almacenan en caché por ID durante la ejecución.
+- Ante HTTP 400/404/422 de esa relación o un payload inválido, el adaptador realiza una segunda solicitud mediante `_get()` al mismo recurso de canción, sin incluir la relación privada `credits` y manteniendo storefront `us` y locale `en-US`. De este modo, la sesión compartida conserva el locale de Lyrics sin cambiar el comportamiento regional de Credits.
+- Los datos del álbum se completan mediante `_get()` al recurso `/v1/catalog/us/albums/{id}` con locale `en-US` si faltan atributos como UPC, sello, copyright o totales; se almacenan en caché por ID durante la ejecución.
 - No se llama a `MediaResolver`, `Song.get_stream()`, playback, DRM, `Downloader` ni `Streamer`.
 
 ### 12.2 Sanitización y metadatos
@@ -266,3 +266,53 @@ docs/
 La suite Credits cubre storefront/locale, auth, contrato de la API, fallback, caché de álbum, IDs grandes, JSON, roles, sanitización, preview, overwrite, escritura de átomos y aislamiento por archivo. CI comprueba ambas CLI en Windows y Ubuntu con Python 3.14.
 
 La API de créditos es privada y Apple no publica todos los créditos para todas las canciones. Una ejecución de red autenticada y la disponibilidad real deben verificarse en el equipo con la configuración de Apple del usuario y un lote pequeño.
+
+## 13. Orquestador unificado — versión 3.0.0
+
+La versión 3.0.0 incorpora src/gamdl_metadata_refresh/ como capa de coordinación. No reemplaza los módulos gamdl_lyrics_refresh ni gamdl_credits_refresh, y tampoco modifica sus parsers, mapeadores o escritores especializados.
+
+### 13.1 Punto de entrada y componentes
+
+El proyecto declara el entry point gamdl-metadata-refresh = gamdl_metadata_refresh.cli:main.
+
+El paquete nuevo contiene:
+- cli.py: argumentos, selector de carpeta reutilizado, creación/cierre del cliente API, resumen y log combinado.
+- core.py: escaneo único, lectura única del identificador y ejecución de ambos motores.
+- __init__.py y __main__.py: versión y ejecución mediante módulo Python.
+
+### 13.2 Contrato del coordinador
+
+MetadataRefreshResult agrega un RefreshResult de Lyrics y un CreditsResult de Credits por M4A. Conserva los estados internos de cada motor.
+
+El coordinador:
+1. Ejecuta scan_m4a_files() una sola vez.
+2. Lee title_id/cnID una sola vez mediante el lector nativo de Lyrics Refresh.
+3. Si falta el ID, devuelve missing_catalog_id para ambas operaciones, sin consultas de red.
+4. Si el ID existe, lo pasa explícitamente a refresh_file() y update_file(). Los parámetros opcionales catalog_id evitan una segunda lectura. Las CLI individuales no pasan ese parámetro y conservan su comportamiento.
+5. Ejecuta Lyrics y después Credits. Una excepción de una operación se convierte en su resultado error y no cancela la otra.
+
+### 13.3 Cliente API compartido
+
+La CLI crea una instancia AppleMusicApi mediante la autenticación existente de Lyrics Refresh. Así conserva el storefront/language de Gamdl configurado para las letras. AppleMusicMetadataFetcher usa esa misma instancia; catalog.py mantiene su ruta explícita a storefront us y locale en-US para metadatos/créditos.
+
+Adaptadores utilizados:
+- AppleMusicLyricsFetcher(api) y GamdlMp4TagWriter().
+- AppleMusicMetadataFetcher(api) y Mp4TagWriter().
+
+No se crean dos sesiones ni se invocan dos constructores de autenticación.
+
+### 13.4 Orden de escritura y consistencia
+
+Se conserva el orden:
+1. TTML/LRC mediante Gamdl Muxer.tag() con Tags(lyrics=...), suministrando únicamente el campo de letras.
+2. Metadatos/créditos mediante Mutagen, actualizando solo átomos incluidos en la respuesta y permitidos por la política de sobrescritura.
+
+La operación combinada no es una transacción atómica. Un motor puede completar sus cambios aunque el otro falle. El CLI conserva ambos estados y crea un log combinado cuando hay errores. No revierte automáticamente una operación válida.
+
+### 13.5 Pruebas añadidas
+
+- tests/test_metadata_refresh_core.py: lectura de cnID una vez, ID compartido, preview sin escrituras, aislamiento de fallos en ambas direcciones y omisión de consultas cuando falta el ID.
+- tests/test_metadata_refresh_cli.py: opciones de sobrescritura independientes y log combinado.
+- tests/test_gamdl_unified_contract.py: contrato mínimo común de cliente API, resolver de letras, muxer, Tags y Mutagen.
+
+La CI ejecuta el conjunto completo, smoke tests de las tres CLI y construcción del wheel en Windows y Ubuntu. Las pruebas offline no sustituyen una prueba autenticada real en Apple Music.
