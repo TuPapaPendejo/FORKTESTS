@@ -34,17 +34,23 @@ jobs:
       - name: Run unit and Gamdl API contract tests
         run: uv run pytest -q
 
-      - name: Verify CLI package version
+      - name: Verify Lyrics Refresh CLI
         run: uv run gamdl-lyrics-refresh --version
 
-      - name: Verify CLI entry point
+      - name: Verify Lyrics Refresh CLI entry point
         run: uv run gamdl-lyrics-refresh --help
 
-      - name: Verify Credits Refresh CLI version
+      - name: Verify Credits Refresh CLI
         run: uv run gamdl-credits-refresh --version
 
       - name: Verify Credits Refresh CLI entry point
         run: uv run gamdl-credits-refresh --help
+
+      - name: Verify unified CLI
+        run: uv run gamdl-metadata-refresh --version
+
+      - name: Verify unified CLI entry point
+        run: uv run gamdl-metadata-refresh --help
 
       - name: Build distribution artifacts
         run: uv build
