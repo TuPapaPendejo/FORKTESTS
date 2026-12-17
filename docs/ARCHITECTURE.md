@@ -269,7 +269,7 @@ La API de créditos es privada y Apple no publica todos los créditos para todas
 
 ## 13. Orquestador unificado — versión 3.0.1
 
-La versión 3.0.0 incorpora src/gamdl_metadata_refresh/ como capa de coordinación. No reemplaza los módulos gamdl_lyrics_refresh ni gamdl_credits_refresh, y tampoco modifica sus parsers, mapeadores o escritores especializados.
+La versión 3.0.0 incorporó src/gamdl_metadata_refresh/ como capa de coordinación. La versión 3.0.1 añade recuperación regional de Credits y tolerancia a la ausencia de metadatos complementarios del álbum. El orquestador no reemplaza los módulos gamdl_lyrics_refresh ni gamdl_credits_refresh, y tampoco modifica sus parsers, mapeadores o escritores especializados.
 
 ### 13.1 Punto de entrada y componentes
 
