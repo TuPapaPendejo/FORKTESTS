@@ -1,6 +1,6 @@
-# Desinstalación completa — Gamdl Lyrics Refresh
+# Desinstalación completa — Gamdl M4A Metadata Utilities 2.0.0
 
-Esta guía elimina **Gamdl Lyrics Refresh 1.0.0** del equipo sin borrar por accidente Python, uv, Gamdl global, credenciales compartidas ni archivos de música.
+Esta guía elimina las utilidades **Gamdl Lyrics Refresh** y **Gamdl Credits Refresh** del equipo sin borrar por accidente Python, uv, Gamdl global, credenciales compartidas ni archivos de música.
 
 ## 1. Identifica la carpeta del repositorio
 
@@ -18,6 +18,7 @@ Cambia la ruta del ejemplo por la ubicación real de tu copia. Antes de borrarla
 Get-Location
 Test-Path .\pyproject.toml
 Test-Path .\src\gamdl_lyrics_refresh
+Test-Path .\src\gamdl_credits_refresh
 ```
 
 Ambas comprobaciones deben devolver `True`.
@@ -33,7 +34,7 @@ Remove-Item -LiteralPath $RepoPath -Recurse -Force
 ```
 
 Esto elimina:
-- El código de Gamdl Lyrics Refresh.
+- El código de ambos módulos (Lyrics Refresh y Credits Refresh).
 - El entorno virtual `.venv` y la copia de Gamdl instalada como dependencia de este proyecto.
 - El directorio `.git`, los archivos de documentación y las pruebas del clon local.
 - Archivos temporales locales que estuvieran dentro del repositorio.
@@ -48,6 +49,7 @@ El registro se crea en la raíz de la carpeta que procesaste. Para eliminar el l
 
 ```powershell
 Remove-Item -LiteralPath "D:\Pruebas\gamdl-lyrics-refresh-errors.log" -Force -ErrorAction SilentlyContinue
+Remove-Item -LiteralPath "D:\Pruebas\gamdl-credits-refresh-errors.log" -Force -ErrorAction SilentlyContinue
 ```
 
 Si ejecutaste la herramienta en otras carpetas, revisa cada una y elimina manualmente su `gamdl-lyrics-refresh-errors.log` cuando estés seguro de que ya no lo necesitas.
@@ -63,7 +65,7 @@ Get-ChildItem -LiteralPath "D:\Pruebas" -Filter "*.ttml" -File -Recurse |
     Select-Object -ExpandProperty FullName
 ```
 
-Elimina únicamente los sidecars que hayas identificado y confirmado que ya no necesitas. La desinstalación del programa no los elimina.
+Elimina únicamente los sidecars que hayas identificado y confirmado que ya no necesitas. La desinstalación del programa no los elimina. Los metadatos y créditos añadidos a los M4A tampoco se revierten al quitar el software.
 
 ## 5. Qué no debes eliminar como parte de esta desinstalación
 
@@ -92,9 +94,10 @@ Tampoco ejecutes `uv cache clean` para desinstalar esta aplicación. La caché d
 
 ## 6. Los cambios ya escritos en la música no se revierten al desinstalar
 
-La herramienta puede haber:
-- Escrito letras LRC en el metadato MP4 `©lyr` de archivos M4A.
+Las herramientas pueden haber:
+- Escrito letras LRC en el metadato MP4 `©lyr`.
 - Creado sidecars TTML.
+- Añadido o actualizado átomos estándares y freeform de metadata/créditos.
 
 Eliminar el programa **no restaura los metadatos originales de los M4A ni borra esos TTML**. La aplicación no mantiene copias de seguridad automáticas. Para revertir un M4A modificado, utiliza la copia de seguridad que hayas creado antes de usar `--apply`, o restaura manualmente los metadatos con una herramienta compatible.
 

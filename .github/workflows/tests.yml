@@ -39,3 +39,12 @@ jobs:
 
       - name: Verify CLI entry point
         run: uv run gamdl-lyrics-refresh --help
+
+      - name: Verify Credits Refresh CLI version
+        run: uv run gamdl-credits-refresh --version
+
+      - name: Verify Credits Refresh CLI entry point
+        run: uv run gamdl-credits-refresh --help
+
+      - name: Build distribution artifacts
+        run: uv build

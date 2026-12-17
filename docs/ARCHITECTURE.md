@@ -221,3 +221,48 @@ La ejecución continúa con las demás pistas. Si hubo errores por archivo, el p
 - Creación TTML condicional y política explícita de reemplazo.
 - Autenticación reutilizada desde la configuración de Gamdl.
 - Selector gráfico, preview, límites de lote, pruebas y CI Windows/Linux.
+
+## 12. Gamdl Credits Refresh
+
+La versión 2.0.0 incorpora `src/gamdl_credits_refresh/` sin sustituir ni modificar el comportamiento de `gamdl_lyrics_refresh`. El segundo punto de entrada se declara como `gamdl-credits-refresh`; Mutagen es dependencia directa para los átomos MP4 y ambas utilidades comparten el entorno uv y el requisito de Gamdl 4.x.
+
+### 12.1 Flujo de catálogo
+
+- `core.py` descubre M4A y obtiene `title_id`/MP4 `cnID` mediante `gamdl._native.read_mp4_organize_tags()`.
+- `auth.py` lee la configuración existente de Gamdl y crea `AppleMusicApi` usando storefront `us` y language `en-US`.
+- `catalog.py` invoca el transporte autenticado `AppleMusicApi._get()` con `include[songs]=albums,artists,composers,genres,credits`. La relación `credits` no está documentada como método público estable de Gamdl ni como relación pública estable de Apple.
+- Ante HTTP 400/404/422 de esa relación o payload inválido, el adaptador recurre a `get_song()` para no perder los campos del catálogo público.
+- Los datos del álbum se completan con `get_album()` si faltan atributos como UPC, sello, copyright o totales; se almacenan en caché por ID durante la ejecución.
+- No se llama a `MediaResolver`, `Song.get_stream()`, playback, DRM, `Downloader` ni `Streamer`.
+
+### 12.2 Sanitización y metadatos
+
+`metadata.py` limpia Unicode y caracteres de control, deduplica, mantiene la estructura JSON de relaciones y filtra valores no finitos/objetos no serializables. Los campos estándar se enrutan a sus átomos nativos. Cada rol de View Credits se escribe por separado como `----:com.apple.iTunes:<Role>`; ISRC, UPC, sello y atributos escalares adicionales se escriben como freeform. No se almacena un blob `Apple Music Credits JSON`.
+
+El mapa principal incluye título, artista, álbum, artista de álbum, compositor, género, fecha, copyright, comentario, sort fields, work/movement, track/disc, compilation/gapless, content rating, IDs de catálogo/artista/álbum/compositor/género/storefront, ISRC, UPC, sello y roles de crédito. El detalle completo y las excepciones se documentan en [CREDITS.md](CREDITS.md).
+
+### 12.3 Escritura segura
+
+`writer.py` usa `mutagen.mp4.MP4` y `MP4FreeForm`. Por defecto solo añade valores cuando el átomo está vacío o ausente; `--overwrite-existing` requiere `--apply` y afecta únicamente átomos que Apple devolvió en esa consulta. Nunca borra todas las etiquetas ni intenta reemplazar campos ausentes de la respuesta. Los átomos no relacionados (incluyendo `©lyr` y artwork) se conservan.
+
+El modo preview no llama al escritor. El procesamiento es secuencial, captura fallos por pista y continúa. El log se escribe en la carpeta de entrada; las rutas son absolutas.
+
+### 12.4 Componentes y pruebas
+
+```text
+src/
+├── gamdl_lyrics_refresh/       # herramienta estable para letras sincronizadas
+└── gamdl_credits_refresh/      # nueva herramienta para metadata y créditos
+tests/
+├── test_credits_*.py
+├── test_gamdl_credits_contract.py
+└── pruebas de Gamdl Lyrics Refresh ya existentes
+docs/
+├── CREDITS.md
+├── ARCHITECTURE.md
+└── UNINSTALL.md
+```
+
+La suite Credits cubre storefront/locale, auth, contrato de la API, fallback, caché de álbum, IDs grandes, JSON, roles, sanitización, preview, overwrite, escritura de átomos y aislamiento por archivo. CI comprueba ambas CLI en Windows y Ubuntu con Python 3.14.
+
+La API de créditos es privada y Apple no publica todos los créditos para todas las canciones. Una ejecución de red autenticada y la disponibilidad real deben verificarse en el equipo con la configuración de Apple del usuario y un lote pequeño.

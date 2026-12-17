@@ -22,3 +22,7 @@ cookies*.txt
 *.pem
 *.p12
 *.key
+
+# Per-file error logs generated outside the repository by either utility
+gamdl-lyrics-refresh-errors.log
+gamdl-credits-refresh-errors.log
