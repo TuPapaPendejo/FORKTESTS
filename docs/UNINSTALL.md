@@ -1,6 +1,6 @@
 # Desinstalación completa — Gamdl M4A Metadata Utilities 3.0.0
 
-Esta guía elimina las utilidades **Gamdl Lyrics Refresh** y **Gamdl Credits Refresh** del equipo sin borrar por accidente Python, uv, Gamdl global, credenciales compartidas ni archivos de música.
+Esta guía elimina las tres CLI (**Gamdl Metadata Refresh**, **Gamdl Lyrics Refresh** y **Gamdl Credits Refresh**) del equipo sin borrar por accidente Python, uv, Gamdl global, credenciales compartidas ni archivos de música.
 
 ## 1. Identifica la carpeta del repositorio
 
@@ -54,7 +54,7 @@ Remove-Item -LiteralPath "D:\Pruebas\gamdl-credits-refresh-errors.log" -Force -E
 Remove-Item -LiteralPath "D:\Pruebas\gamdl-metadata-refresh-errors.log" -Force -ErrorAction SilentlyContinue
 ```
 
-Si ejecutaste la herramienta en otras carpetas, revisa cada una y elimina manualmente su `gamdl-lyrics-refresh-errors.log` cuando estés seguro de que ya no lo necesitas.
+Si ejecutaste cualquiera de las CLI en otras carpetas, revisa cada una y elimina manualmente los logs correspondientes (`gamdl-lyrics-refresh-errors.log`, `gamdl-credits-refresh-errors.log` o `gamdl-metadata-refresh-errors.log`) cuando estés seguro de que ya no los necesitas.
 
 ## 4. Decide qué hacer con los sidecars TTML (opcional)
 
