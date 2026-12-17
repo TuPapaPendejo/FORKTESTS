@@ -1,6 +1,6 @@
 [project]
 name = "gamdl-metadata-refresh"
-version = "3.0.0"
+version = "3.0.1"
 description = "Refresh synchronized lyrics and complete Apple Music metadata and credits in existing Gamdl M4A files."
 readme = "README.md"
 requires-python = ">=3.10,<3.15"
