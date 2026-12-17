@@ -1,26 +1,29 @@
 # Gamdl M4A Metadata Utilities
 
-Conjunto de herramientas para completar metadatos de archivos M4A descargados previamente con **Gamdl 4.x**, sin volver a descargar ni recodificar el audio.
+Utilidades para completar letras sincronizadas, metadatos de catálogo y créditos de archivos M4A descargados previamente con Gamdl 4.x, sin volver a descargar ni recodificar el audio.
 
-**Versión de la distribución: 2.0.0** · Python 3.14 recomendado · Windows 10 IoT Enterprise LTSC 2021 x64 como plataforma principal.
+**Versión 3.0.0** · Python 3.14 recomendado · Windows 10 IoT Enterprise LTSC 2021 x64 como plataforma principal.
 
-## Herramientas incluidas
+## Una sola herramienta para las dos tareas
 
-| Comando | Responsabilidad | Qué modifica |
-|---|---|---|
-| `gamdl-lyrics-refresh` | Recuperar letras TTML y añadir LRC sincronizado | Átomo `©lyr` y sidecar `.ttml` cuando corresponde |
-| `gamdl-credits-refresh` | Completar metadatos del catálogo y créditos de View Credits | Solo átomos MP4/QuickTime identificados en la documentación |
+La versión 3.0.0 incorpora **gamdl-metadata-refresh**, el punto de entrada recomendado para procesar ambas categorías de metadatos en una sola pasada.
 
-Las dos herramientas son independientes: pueden ejecutarse por separado, usan el mismo entorno `uv` y comparten la configuración/autenticación de Gamdl. Una no necesita ejecutarse para que funcione la otra.
+| Comando | Responsabilidad |
+|---|---|
+| **gamdl-metadata-refresh** | Ejecuta letras sincronizadas y metadatos/créditos por pista en un solo recorrido de la carpeta. |
+| **gamdl-lyrics-refresh** | CLI individual de letras; se conserva por compatibilidad. |
+| **gamdl-credits-refresh** | CLI individual de metadatos y View Credits; se conserva por compatibilidad. |
+
+La CLI unificada escanea la carpeta una sola vez, lee el cnID una vez por M4A válido y reutiliza el mismo ID en ambos motores. También reutiliza una única sesión autenticada de Apple Music. Los módulos especializados mantienen el análisis TTML/LRC, el mapeo de metadatos y sus escritores existentes.
 
 ## Requisitos
 
-- Windows 10 IoT Enterprise LTSC 2021 x64 (objetivo principal); CI también valida Ubuntu.
-- Git y [uv](https://docs.astral.sh/uv/).
-- Python 3.14 recomendado. El proyecto declara compatibilidad `>=3.10,<3.15`.
-- Gamdl 4.x instalado como dependencia del entorno del proyecto.
-- Cuenta/configuración Apple Music válida y uno de los métodos de autenticación compatibles con Gamdl.
-- Conectividad con los endpoints de Apple Music.
+- Windows 10 IoT Enterprise LTSC 2021 x64 (plataforma principal); CI también valida Ubuntu.
+- Git y uv.
+- Python 3.14 recomendado. Compatibilidad declarada: >=3.10,<3.15.
+- Gamdl 4.x y Mutagen, instalados como dependencias del entorno del proyecto.
+- Configuración válida de Gamdl y autenticación mediante uno de sus métodos admitidos.
+- Conectividad con los endpoints de catálogo y letras de Apple Music.
 
 No se requiere FFmpeg, FFprobe, Rust, DRM ni una segunda descarga de las pistas para las operaciones normales.
 
@@ -28,134 +31,155 @@ No se requiere FFmpeg, FFprobe, Rust, DRM ni una segunda descarga de las pistas 
 
 Abre PowerShell:
 
-```powershell
+~~~powershell
 git clone https://github.com/TuPapaPendejo/FORKTESTS.git
 Set-Location FORKTESTS
 
-# Fija Python 3.14 para este proyecto.
 uv python pin 3.14
-
-# Si Python 3.14 ya está administrado por uv, no necesitas instalarlo.
 uv python list --only-installed
 
-# Si no hay un intérprete 3.14 utilizable:
+# Solo si no hay un Python 3.14 utilizable:
 # uv python install 3.14
 
 uv sync --all-groups
 uv run python --version
 uv run gamdl --version
-uv run gamdl-lyrics-refresh --version
-uv run gamdl-credits-refresh --version
-```
+uv run gamdl-metadata-refresh --version
+uv run gamdl-metadata-refresh --help
+~~~
 
 ### Si Python 3.14 ya está instalado fuera de uv
 
 No instales otra copia. Selecciona el ejecutable existente:
 
-```powershell
+~~~powershell
 $Python314 = py -3.14 -c "import sys; print(sys.executable)"
 uv python pin 3.14
 uv sync --python "$Python314" --all-groups
-```
+~~~
 
-Si el lanzador `py` no encuentra Python 3.14, utiliza la ruta completa a `python.exe`. `uv python pin` fija la versión del proyecto; no descarga por sí mismo el intérprete.
+Si el lanzador py no encuentra Python 3.14, usa la ruta completa a python.exe. uv python pin fija la versión del proyecto; no descarga por sí mismo el intérprete.
 
 ### Autenticación
 
-La aplicación reutiliza la configuración habitual de Gamdl (`%USERPROFILE%\.gamdl\config.yml`, salvo que se haya definido `GAMDL_CONFIG`). Si aún no está configurada, ejecuta:
+Se reutiliza la configuración habitual de Gamdl (%USERPROFILE%\.gamdl\config.yml, salvo que se haya definido GAMDL_CONFIG). Si aún no está configurada:
 
-```powershell
+~~~powershell
 uv run gamdl auth
-```
+~~~
 
-No introduzcas cookies, tokens ni claves en los argumentos de los comandos ni los publiques en el repositorio.
+No introduzcas cookies, tokens ni claves en los argumentos ni los publiques en el repositorio.
 
-## Primer uso: carpeta de pruebas
+## Primera ejecución: carpeta de pruebas
 
-La ruta de trabajo recomendada es `D:\Pruebas`. La biblioteca principal `D:\Música\Apple Music` no se modifica salvo que la selecciones explícitamente.
+Empieza con copias de M4A en D:\Pruebas. La biblioteca principal D:\Música\Apple Music no se modifica salvo que la selecciones explícitamente.
 
-### 1. Actualizar créditos y metadatos
+### 1. Preview de dos pistas
 
-La vista previa es el comportamiento predeterminado:
+~~~powershell
+uv run gamdl-metadata-refresh --folder "D:\Pruebas" --limit 2
+~~~
 
-```powershell
-uv run gamdl-credits-refresh --folder "D:\Pruebas" --limit 2
-```
+Preview recupera los datos necesarios para preparar ambos resultados, pero no escribe metadatos ni crea/reemplaza TTML. Revisa por separado los resultados de Lyrics y Credits.
 
-Después de revisar los átomos propuestos y hacer una copia de seguridad:
+### 2. Aplicar a las dos pistas
 
-```powershell
-uv run gamdl-credits-refresh --folder "D:\Pruebas" --limit 2 --apply
-```
+Después de revisar el preview y respaldar los archivos:
 
-Para procesar el lote completo:
+~~~powershell
+uv run gamdl-metadata-refresh --folder "D:\Pruebas" --limit 2 --apply
+~~~
 
-```powershell
-uv run gamdl-credits-refresh --folder "D:\Pruebas" --apply
-```
+### 3. Procesar el resto de la carpeta
 
-No utilices `--overwrite-existing` en la primera pasada. Consulta [docs/CREDITS.md](docs/CREDITS.md) para el alcance de los campos, el mapeo de átomos, la sanitización, la API y todas las opciones.
+~~~powershell
+uv run gamdl-metadata-refresh --folder "D:\Pruebas" --apply
+~~~
 
-### 2. Actualizar letras sincronizadas
+No es necesario ejecutar primero Lyrics Refresh y después Credits Refresh.
 
-Vista previa:
+### Sobrescritura controlada
 
-```powershell
-uv run gamdl-lyrics-refresh --folder "D:\Pruebas" --limit 2
-```
+Las opciones son independientes:
 
-Aplicar cambios:
+- **--overwrite-ttml** permite reemplazar un sidecar TTML existente.
+- **--overwrite-existing** permite reemplazar los átomos de catálogo/créditos que Apple devuelva; exige --apply.
 
-```powershell
-uv run gamdl-lyrics-refresh --folder "D:\Pruebas" --limit 2 --apply
-```
+Ejemplo para autorizar expresamente ambas sobrescrituras:
 
-Para reemplazar un sidecar TTML existente se requiere la opción explícita `--overwrite-ttml`. Consulta [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) y el apartado de letras de este README.
+~~~powershell
+uv run gamdl-metadata-refresh --folder "D:\Pruebas" --limit 2 --apply --overwrite-ttml --overwrite-existing
+~~~
 
-## Opciones de las CLI
+No uses opciones de sobrescritura en la biblioteca principal antes de validar los resultados sobre copias de prueba.
+
+## Opciones de la CLI unificada
+
+| Opción | Función |
+|---|---|
+| --folder PATH | Carpeta que se escaneará. Predeterminado: D:\Pruebas. |
+| --browse | Abre el selector gráfico de carpeta. |
+| --config PATH | Ruta alternativa al YAML de Gamdl. |
+| --no-recursive | No incluye subcarpetas. |
+| --limit N | Procesa como máximo N archivos M4A. |
+| --apply | Habilita las escrituras. Sin esta opción se ejecuta preview. |
+| --overwrite-ttml | Autoriza reemplazar sidecars TTML existentes. |
+| --overwrite-existing | Autoriza reemplazar átomos de metadatos/créditos existentes; requiere --apply. |
+| --version, --help | Muestra la versión o la ayuda. |
 
 Consulta siempre la ayuda de la versión instalada:
 
-```powershell
-uv run gamdl-credits-refresh --help
-uv run gamdl-lyrics-refresh --help
-```
+~~~powershell
+uv run gamdl-metadata-refresh --help
+~~~
 
-Opciones comunes: `--folder`, `--browse`, `--config`, `--no-recursive`, `--limit`, `--apply`, `--version` y `--help`.
+## Uso de las CLI individuales
 
-Opciones específicas:
-- Credits Refresh: `--overwrite-existing` permite reemplazar valores existentes para los campos que Apple devuelva; requiere `--apply`.
-- Lyrics Refresh: `--overwrite-ttml` permite reemplazar un sidecar TTML existente; requiere `--apply`.
+Los dos comandos anteriores se mantienen para automatizaciones o flujos que requieran ejecutar solo una operación:
 
-## Garantías y límites operativos
+~~~powershell
+uv run gamdl-lyrics-refresh --folder "D:\Pruebas" --limit 2
+uv run gamdl-credits-refresh --folder "D:\Pruebas" --limit 2
+~~~
 
-- Ambas herramientas identifican canciones mediante el ID de catálogo MP4 `cnID`; no adivinan coincidencias por título/artista.
-- Ninguna solicita el stream de audio, ejecuta DRM ni recodifica audio.
-- Preview no escribe archivos.
-- El procesamiento es secuencial y los errores de una pista no detienen el lote completo.
-- No se crean backups automáticos. Haz copias antes de usar `--apply`.
-- Credits Refresh solicita los créditos que Apple exponga. La relación detallada de créditos no es una API pública estable y no todas las canciones tienen todos los roles disponibles.
-- Los reproductores pueden interpretar de manera distinta las letras LRC almacenadas en `©lyr`.
+## Comportamiento y límites operativos
 
-## Arquitectura y documentación
+- Ambas operaciones identifican la canción mediante el ID de catálogo MP4 cnID; no se deducen coincidencias por título o artista.
+- Se escanea el directorio una vez y se comparte el ID leído entre ambos motores.
+- La ejecución unificada crea una sola sesión autenticada de Apple Music.
+- Gamdl escribe únicamente el átomo ©lyr y el posible sidecar TTML; Mutagen actualiza selectivamente los átomos de catálogo/créditos.
+- No se solicita el stream de audio, no se ejecuta DRM y no se recodifican muestras.
+- Preview no escribe archivos, pero sí requiere autenticación y conectividad para consultar los datos.
+- El procesamiento es secuencial. Un error de una operación no impide intentar la otra.
+- Las dos escrituras no forman una transacción atómica conjunta: puede completarse Lyrics y fallar Credits, o viceversa. Ambos resultados se muestran por separado.
+- No se crean backups automáticos. Haz copias antes de ejecutar --apply.
+- Apple no expone todos los roles de créditos en todas las pistas; la relación detallada credits no es una API pública estable.
+- El soporte de LRC incrustado en ©lyr depende del reproductor.
+
+## Documentación
 
 | Documento | Contenido |
 |---|---|
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Diseño global, componentes, interfaces Gamdl, flujos y pruebas |
-| [docs/CREDITS.md](docs/CREDITS.md) | Instalación, opciones, storefront/locale, API, JSON, mapeo de átomos, escritura y limitaciones de Credits Refresh |
-| [docs/UNINSTALL.md](docs/UNINSTALL.md) | Desinstalación completa sin borrar Python, uv, Gamdl global ni música |
-| [CHANGELOG.md](CHANGELOG.md) | Historial de versiones y cambios |
+| [docs/UNIFIED-CLI.md](docs/UNIFIED-CLI.md) | Guía operativa de la CLI unificada, prerrequisitos, flujo, opciones, resultados y migración. |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Diseño técnico, adaptadores Gamdl, escritores, arquitectura y pruebas. |
+| [docs/CREDITS.md](docs/CREDITS.md) | API de catálogo, storefront/locale, sanitización JSON, mapeo de átomos y limitaciones. |
+| [docs/UNINSTALL.md](docs/UNINSTALL.md) | Desinstalación sin borrar Python, uv, Gamdl global, credenciales ni música. |
+| [CHANGELOG.md](CHANGELOG.md) | Historial de cambios. |
 
 ## Pruebas y construcción
 
-```powershell
+~~~powershell
 uv sync --all-groups
 uv run pytest -q
+uv run gamdl-metadata-refresh --version
+uv run gamdl-metadata-refresh --help
+uv run gamdl-lyrics-refresh --version
+uv run gamdl-credits-refresh --version
 uv build
-```
+~~~
 
-GitHub Actions ejecuta pruebas y smoke tests de ambas CLI en Windows y Ubuntu con Python 3.14. La suite unitaria es offline; las consultas autenticadas a Apple Music requieren credenciales válidas y se validan manualmente con una carpeta de prueba.
+GitHub Actions ejecuta la suite de pruebas, los smoke tests de las tres CLI y la construcción de los artefactos en Windows y Ubuntu con Python 3.14. Las pruebas automáticas son offline; la consulta autenticada en vivo depende de la configuración de Apple Music del usuario y debe validarse con un lote pequeño.
 
 ## Desinstalación
 
-Consulta [docs/UNINSTALL.md](docs/UNINSTALL.md). La eliminación del clon y su entorno virtual no desinstala uv, Python, Gamdl instalado globalmente ni borra los metadatos ya escritos en los M4A.
+Consulta [docs/UNINSTALL.md](docs/UNINSTALL.md). Eliminar el clon y su entorno virtual no desinstala uv, Python ni Gamdl instalado globalmente, y tampoco revierte los metadatos ya escritos en los M4A.

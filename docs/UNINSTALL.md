@@ -1,4 +1,4 @@
-# Desinstalación completa — Gamdl M4A Metadata Utilities 2.0.0
+# Desinstalación completa — Gamdl M4A Metadata Utilities 3.0.0
 
 Esta guía elimina las utilidades **Gamdl Lyrics Refresh** y **Gamdl Credits Refresh** del equipo sin borrar por accidente Python, uv, Gamdl global, credenciales compartidas ni archivos de música.
 
@@ -19,6 +19,7 @@ Get-Location
 Test-Path .\pyproject.toml
 Test-Path .\src\gamdl_lyrics_refresh
 Test-Path .\src\gamdl_credits_refresh
+Test-Path .\src\gamdl_metadata_refresh
 ```
 
 Ambas comprobaciones deben devolver `True`.
@@ -34,7 +35,7 @@ Remove-Item -LiteralPath $RepoPath -Recurse -Force
 ```
 
 Esto elimina:
-- El código de ambos módulos (Lyrics Refresh y Credits Refresh).
+- El código de los tres módulos (Lyrics Refresh, Credits Refresh y Metadata Refresh).
 - El entorno virtual `.venv` y la copia de Gamdl instalada como dependencia de este proyecto.
 - El directorio `.git`, los archivos de documentación y las pruebas del clon local.
 - Archivos temporales locales que estuvieran dentro del repositorio.
@@ -50,6 +51,7 @@ El registro se crea en la raíz de la carpeta que procesaste. Para eliminar el l
 ```powershell
 Remove-Item -LiteralPath "D:\Pruebas\gamdl-lyrics-refresh-errors.log" -Force -ErrorAction SilentlyContinue
 Remove-Item -LiteralPath "D:\Pruebas\gamdl-credits-refresh-errors.log" -Force -ErrorAction SilentlyContinue
+Remove-Item -LiteralPath "D:\Pruebas\gamdl-metadata-refresh-errors.log" -Force -ErrorAction SilentlyContinue
 ```
 
 Si ejecutaste la herramienta en otras carpetas, revisa cada una y elimina manualmente su `gamdl-lyrics-refresh-errors.log` cuando estés seguro de que ya no lo necesitas.
@@ -113,3 +115,14 @@ Test-Path "D:\Projects\FORKTESTS\.venv"
 Sustituye `D:\Projects\FORKTESTS` por tu ruta real. Ambos resultados deben ser `False`.
 
 La herramienta queda desinstalada del equipo. Python, uv, Gamdl global y los datos de la biblioteca permanecen intactos salvo que los hayas retirado deliberadamente por separado.
+
+
+## 8. Log de la versión unificada
+
+La versión 3.0.0 puede crear gamdl-metadata-refresh-errors.log en la raíz de la carpeta procesada. El log registra por separado los fallos de Lyrics y Credits y permanece fuera del clon. Si ya no lo necesitas, elimínalo después de revisar el contenido:
+
+~~~powershell
+Remove-Item -LiteralPath "D:\Pruebas\gamdl-metadata-refresh-errors.log" -Force -ErrorAction SilentlyContinue
+~~~
+
+Eliminar el log no modifica los M4A ni los sidecars TTML.
