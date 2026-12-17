@@ -6,7 +6,6 @@ import os
 from pathlib import Path
 from typing import Any
 
-from . import LANGUAGE, STOREFRONT
 
 
 class AuthenticationConfigurationError(RuntimeError):
@@ -22,11 +21,11 @@ def default_config_file() -> Path:
 
 
 async def create_apple_music_api(config_file: Path | None = None) -> Any:
-    """Create a Gamdl AppleMusicApi pinned to US storefront / English locale.
+    """Create an API client that retains Gamdl account storefront/language.
 
-    The locale and storefront are intentional project policy. `us` is the
-    ISO-3166 alpha-2 storefront identifier; `en-US` is the language tag. They
-    are different parameters and must not be interchanged.
+    Credits requests still target the US catalog first with en-US. The client
+    storefront and language are retained separately so a 404 can be retried
+    against the authenticated account storefront without changing Lyrics.
     """
     from gamdl.api import AppleMusicApi, WrapperApi
     from gamdl.cli.config.loader import load_config
@@ -35,7 +34,7 @@ async def create_apple_music_api(config_file: Path | None = None) -> Any:
     settings = load_config(path)
     auth = settings.auth
     mode = auth.mode
-    common = {"storefront": STOREFRONT, "language": LANGUAGE}
+    common = {"storefront": auth.storefront, "language": auth.language}
 
     if mode == "cookies":
         cookies = Path(auth.cookies_path).expanduser()
