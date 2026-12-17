@@ -86,7 +86,10 @@ async def fetch_song_metadata(
         embedded_attributes = embedded.get("attributes")
         embedded_attributes = embedded_attributes if isinstance(embedded_attributes, dict) else {}
         needed = {"trackCount", "recordLabel", "upc", "copyright", "artistName"}
-        if isinstance(album_id, str) and album_id and not needed.issubset(embedded_attributes):
+        has_complete_album_fields = all(
+            embedded_attributes.get(key) not in (None, "") for key in needed
+        )
+        if isinstance(album_id, str) and album_id and not has_complete_album_fields:
             cache = album_cache if album_cache is not None else {}
             if album_id not in cache:
                 cache[album_id] = await fetch_album_metadata(api, album_id)
@@ -94,7 +97,13 @@ async def fetch_song_metadata(
             if isinstance(fetched_album, dict):
                 fetched_attributes = fetched_album.get("attributes")
                 if isinstance(fetched_attributes, dict):
-                    embedded["attributes"] = {**fetched_attributes, **embedded_attributes}
+                    merged_attributes = dict(fetched_attributes)
+                    merged_attributes.update({
+                        key: value
+                        for key, value in embedded_attributes.items()
+                        if value not in (None, "")
+                    })
+                    embedded["attributes"] = merged_attributes
     return resource
 
 

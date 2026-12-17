@@ -54,7 +54,7 @@ def test_album_response_is_enriched_and_cached_when_embedded_relationship_is_spa
             return {"data": [{
                 "id": "123",
                 "attributes": {"name": "Song"},
-                "relationships": {"albums": {"data": [{"id": "88", "type": "albums", "attributes": {"name": "Album"}}]}},
+                "relationships": {"albums": {"data": [{"id": "88", "type": "albums", "attributes": {"name": "Album", "trackCount": None, "recordLabel": None, "upc": None, "copyright": None, "artistName": None}}]}},
             }]}
 
         async def get_album(self, album_id):
