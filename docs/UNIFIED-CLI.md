@@ -1,4 +1,4 @@
-# Guía operativa — Gamdl Metadata Refresh 3.0.0
+# Guía operativa — Gamdl Metadata Refresh 3.0.1
 
 ## 1. Propósito
 
@@ -85,7 +85,7 @@ La utilidad respeta GAMDL_CONFIG y, cuando no está definido, utiliza la ruta pr
 9. Ejecuta Lyrics y luego Credits. Cada motor mantiene su propio comportamiento.
 10. Cierra la sesión API y presenta los resultados por tarea.
 
-La sesión API se crea mediante la autenticación de Lyrics Refresh, para preservar el storefront/language configurado por Gamdl para las letras. El adaptador Credits mantiene las solicitudes explícitas a storefront us y locale en-US.
+La sesión API se crea mediante la autenticación de Lyrics Refresh y conserva el storefront/language configurado o detectado por Gamdl. Credits consulta primero `us`/`en-US`; si Apple devuelve HTTP 404 para la canción, prueba el mismo ID en el storefront de la cuenta y después usa `filter[equivalents]` para resolver el recurso regional equivalente. El fallback solo afecta a Credits; las consultas y el comportamiento de Lyrics permanecen intactos.
 
 ## 5. Primer lote de prueba
 
@@ -211,6 +211,8 @@ Las pruebas automatizadas no usan credenciales reales ni consultan canciones aut
 ## 12. Limitaciones
 
 - Letras y créditos dependen de disponibilidad de Apple Music, storefront, cuenta y pista.
+- Si una pista no existe ni tiene equivalente en el storefront de la cuenta, Credits informa que no encontró un recurso de catálogo; esto no implica necesariamente que el `cnID` esté mal.
+- Los metadatos complementarios del álbum son opcionales: un 404 del álbum no cancela la escritura de los datos válidos de canción/créditos.
 - La relación detallada credits no es una interfaz pública estable de Apple.
 - Los M4A sin cnID legible se omiten.
 - El soporte de ©lyr depende del reproductor.
