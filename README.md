@@ -15,7 +15,7 @@ git clone --branch Credits https://github.com/TuPapaPendejo/FORKTESTS.git
 Set-Location FORKTESTS
 uv python pin 3.14
 uv sync --all-groups
-uv run gamdl-credits-refresh --folder "D:\Música\Apple Music" --limit 2
+uv run gamdl-credits-refresh --folder "D:\Pruebas" --limit 2
 ```
 
 ### Gamdl Lyrics Refresh
