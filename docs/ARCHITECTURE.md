@@ -229,10 +229,10 @@ La versión 2.0.0 incorpora `src/gamdl_credits_refresh/` sin sustituir ni modifi
 ### 12.1 Flujo de catálogo
 
 - `core.py` descubre M4A y obtiene `title_id`/MP4 `cnID` mediante `gamdl._native.read_mp4_organize_tags()`.
-- `auth.py` lee la configuración existente de Gamdl y crea `AppleMusicApi` usando storefront `us` y language `en-US`.
+- `auth.py` lee la configuración existente de Gamdl y conserva el storefront/idioma configurado o detectado por la cuenta. Las solicitudes primarias de Credits siguen apuntando a `us`/`en-US`.
 - `catalog.py` invoca el transporte autenticado `AppleMusicApi._get()` con `include[songs]=albums,artists,composers,genres,credits`. La relación `credits` no está documentada como método público estable de Gamdl ni como relación pública estable de Apple.
-- Ante HTTP 400/404/422 de esa relación o un payload inválido, el adaptador realiza una segunda solicitud mediante `_get()` al mismo recurso de canción, sin incluir la relación privada `credits` y manteniendo storefront `us` y locale `en-US`. De este modo, la sesión compartida conserva el locale de Lyrics sin cambiar el comportamiento regional de Credits.
-- Los datos del álbum se completan mediante `_get()` al recurso `/v1/catalog/us/albums/{id}` con locale `en-US` si faltan atributos como UPC, sello, copyright o totales; se almacenan en caché por ID durante la ejecución.
+- Ante HTTP 400/404/422 de la relación privada o un payload inválido, el adaptador repite la consulta estándar sin `credits` en el mismo storefront. Si la canción no existe en `us`, prueba el storefront de la cuenta y usa el endpoint documentado `filter[equivalents]` de Apple para resolver un ID regional equivalente. El recurso alternativo conserva la relación de créditos; el `cnID` original del M4A se mantiene en los metadatos escritos.
+- Los datos del álbum se completan mediante `_get()` en el storefront desde el que se obtuvo la canción y con su locale correspondiente. Un HTTP 404 del álbum se trata como enriquecimiento ausente, no como fallo de la canción. La caché utiliza storefront e ID de álbum.
 - No se llama a `MediaResolver`, `Song.get_stream()`, playback, DRM, `Downloader` ni `Streamer`.
 
 ### 12.2 Sanitización y metadatos
@@ -267,9 +267,9 @@ La suite Credits cubre storefront/locale, auth, contrato de la API, fallback, ca
 
 La API de créditos es privada y Apple no publica todos los créditos para todas las canciones. Una ejecución de red autenticada y la disponibilidad real deben verificarse en el equipo con la configuración de Apple del usuario y un lote pequeño.
 
-## 13. Orquestador unificado — versión 3.0.0
+## 13. Orquestador unificado — versión 3.0.1
 
-La versión 3.0.0 incorpora src/gamdl_metadata_refresh/ como capa de coordinación. No reemplaza los módulos gamdl_lyrics_refresh ni gamdl_credits_refresh, y tampoco modifica sus parsers, mapeadores o escritores especializados.
+La versión 3.0.0 incorporó src/gamdl_metadata_refresh/ como capa de coordinación. La versión 3.0.1 añade recuperación regional de Credits y tolerancia a la ausencia de metadatos complementarios del álbum. El orquestador no reemplaza los módulos gamdl_lyrics_refresh ni gamdl_credits_refresh, y tampoco modifica sus parsers, mapeadores o escritores especializados.
 
 ### 13.1 Punto de entrada y componentes
 
@@ -293,7 +293,7 @@ El coordinador:
 
 ### 13.3 Cliente API compartido
 
-La CLI crea una instancia AppleMusicApi mediante la autenticación existente de Lyrics Refresh. Así conserva el storefront/language de Gamdl configurado para las letras. AppleMusicMetadataFetcher usa esa misma instancia; catalog.py mantiene su ruta explícita a storefront us y locale en-US para metadatos/créditos.
+La CLI crea una instancia AppleMusicApi mediante la autenticación existente de Lyrics Refresh. El cliente conserva el storefront/language configurado o detectado para la cuenta. AppleMusicMetadataFetcher usa esa misma instancia; catalog.py mantiene `us`/`en-US` como consulta primaria de Credits y utiliza el storefront del cliente únicamente como fallback regional.
 
 Adaptadores utilizados:
 - AppleMusicLyricsFetcher(api) y GamdlMp4TagWriter().

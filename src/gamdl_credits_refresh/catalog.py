@@ -12,8 +12,11 @@ except ImportError:  # test doubles and older custom installations
     GamdlApiResponseError = Exception  # type: ignore[misc,assignment]
 
 
+_RETRYABLE_CATALOG_STATUSES = {400, 404, 422}
+
+
 class CatalogMetadataError(RuntimeError):
-    """Apple Music returned an invalid or empty catalog metadata response."""
+    """Apple Music returned an invalid or inaccessible catalog resource."""
 
 
 def _first_resource(payload: Any) -> dict[str, Any] | None:
@@ -25,70 +28,223 @@ def _first_resource(payload: Any) -> dict[str, Any] | None:
     return data[0]
 
 
-async def fetch_song_metadata(
-    api: Any, catalog_id: str, *, album_cache: dict[str, dict[str, Any] | None] | None = None
+def _valid_storefront(value: Any) -> str | None:
+    if not isinstance(value, str):
+        return None
+    candidate = value.strip().lower()
+    if len(candidate) != 2 or not candidate.isascii() or not candidate.isalpha():
+        return None
+    return candidate
+
+
+def _account_storefront(api: Any) -> str | None:
+    """Return Gamdl's detected/configured account storefront when it differs from US."""
+    storefront = _valid_storefront(getattr(api, "storefront", None))
+    return storefront if storefront and storefront != STOREFRONT else None
+
+
+def _account_language(api: Any) -> str:
+    language = getattr(api, "language", None)
+    return language.strip() if isinstance(language, str) and language.strip() else LANGUAGE
+
+
+def _raise_catalog_error(
+    exc: Exception, *, operation: str, storefront: str, catalog_id: str
+) -> CatalogMetadataError:
+    status = getattr(exc, "status_code", None)
+    status_text = f"HTTP {status}" if status is not None else "an API response error"
+    return CatalogMetadataError(
+        f"Apple Music {operation} failed for catalog ID {catalog_id} "
+        f"in storefront '{storefront}' ({status_text})."
+    )
+
+
+async def _fetch_song_in_storefront(
+    api: Any,
+    catalog_id: str,
+    *,
+    storefront: str,
+    language: str,
 ) -> dict[str, Any] | None:
-    """Fetch one song and its nested View Credits relationship.
+    """Fetch one song with View Credits, then fall back to standard song fields.
 
-    Gamdl 4.x does not currently expose a dedicated public `get_credits`
-    method. Its authenticated catalog client's `_get` transport is used with
-    explicit US storefront / en-US locale parameters. This keeps Credits
-    behavior stable even when the shared API client was initialized with the
-    user's Gamdl locale for Lyrics Refresh.
-
-    This is metadata-only. No MediaResolver, stream, asset URL, decryption,
-    downloader, or audio endpoint is called. If the private credits relationship
-    is rejected or absent, a second catalog-only request retrieves standard
-    song attributes using the same explicit storefront and locale.
+    A missing resource (HTTP 404) or an unsupported private credits include
+    (HTTP 400/422) is represented as None so the caller can try another
+    storefront. Authentication, rate-limit and transport failures propagate
+    with the operation and storefront identified.
     """
-    song_id = str(catalog_id)
     private_get = getattr(api, "_get", None)
-
     if callable(private_get):
+        song_path = f"/v1/catalog/{storefront}/songs/{catalog_id}"
         try:
             payload = await private_get(
-                f"/v1/catalog/{STOREFRONT}/songs/{song_id}",
+                song_path,
                 operation="get_song_metadata_and_credits",
                 params={
                     "include[songs]": "albums,artists,composers,genres,credits",
-                    "l": LANGUAGE,
+                    "l": language,
                 },
             )
         except GamdlApiResponseError as exc:
-            if getattr(exc, "status_code", None) not in {400, 404, 422}:
-                raise
+            if getattr(exc, "status_code", None) not in _RETRYABLE_CATALOG_STATUSES:
+                raise _raise_catalog_error(
+                    exc,
+                    operation="song metadata and credits lookup",
+                    storefront=storefront,
+                    catalog_id=catalog_id,
+                ) from exc
             payload = None
 
         resource = _first_resource(payload)
-        if resource is None or not isinstance(resource.get("attributes"), dict):
+        if resource is not None and isinstance(resource.get("attributes"), dict):
+            return resource
+
+        try:
             payload = await private_get(
-                f"/v1/catalog/{STOREFRONT}/songs/{song_id}",
+                song_path,
                 operation="get_song_metadata_fallback",
                 params={
                     "include[songs]": "albums,artists,composers,genres",
-                    "l": LANGUAGE,
+                    "l": language,
                 },
             )
-            resource = _first_resource(payload)
-    else:
-        # Compatibility fallback for API implementations that do not expose
-        # Gamdl's authenticated transport. The supported Gamdl 4.x client does.
-        public_get = getattr(api, "get_song", None)
-        if not callable(public_get):
-            raise CatalogMetadataError(
-                "Gamdl API exposes neither its catalog transport nor get_song()."
-            )
+        except GamdlApiResponseError as exc:
+            if getattr(exc, "status_code", None) in _RETRYABLE_CATALOG_STATUSES:
+                return None
+            raise _raise_catalog_error(
+                exc,
+                operation="standard song metadata fallback",
+                storefront=storefront,
+                catalog_id=catalog_id,
+            ) from exc
+        resource = _first_resource(payload)
+        return (
+            resource
+            if resource is not None and isinstance(resource.get("attributes"), dict)
+            else None
+        )
+
+    # Compatibility with API implementations that only expose public methods.
+    # Gamdl 4.x itself exposes _get; public get_song() uses api.storefront.
+    if _valid_storefront(getattr(api, "storefront", None)) != storefront:
+        return None
+    public_get = getattr(api, "get_song", None)
+    if not callable(public_get):
+        raise CatalogMetadataError(
+            "Gamdl API exposes neither its catalog transport nor get_song()."
+        )
+    try:
         payload = await public_get(
-            song_id,
+            catalog_id,
             include="albums,artists,composers,genres",
         )
-        resource = _first_resource(payload)
+    except GamdlApiResponseError as exc:
+        if getattr(exc, "status_code", None) in _RETRYABLE_CATALOG_STATUSES:
+            return None
+        raise _raise_catalog_error(
+            exc,
+            operation="public song metadata lookup",
+            storefront=storefront,
+            catalog_id=catalog_id,
+        ) from exc
+    resource = _first_resource(payload)
+    return (
+        resource
+        if resource is not None and isinstance(resource.get("attributes"), dict)
+        else None
+    )
+
+
+async def _fetch_equivalent_song(
+    api: Any,
+    catalog_id: str,
+    *,
+    storefront: str,
+    language: str,
+) -> dict[str, Any] | None:
+    """Resolve a song ID to its equivalent catalog resource in another region."""
+    private_get = getattr(api, "_get", None)
+    if not callable(private_get):
+        return None
+    try:
+        payload = await private_get(
+            f"/v1/catalog/{storefront}/songs",
+            operation="get_equivalent_song_by_id",
+            params={"filter[equivalents]": catalog_id, "l": language},
+        )
+    except GamdlApiResponseError as exc:
+        if getattr(exc, "status_code", None) in _RETRYABLE_CATALOG_STATUSES:
+            return None
+        raise _raise_catalog_error(
+            exc,
+            operation="equivalent song lookup",
+            storefront=storefront,
+            catalog_id=catalog_id,
+        ) from exc
+    return _first_resource(payload)
+
+
+async def fetch_song_metadata(
+    api: Any, catalog_id: str, *, album_cache: dict[str, dict[str, Any] | None] | None = None
+) -> dict[str, Any] | None:
+    """Fetch a song and View Credits, retrying an equivalent account-storefront resource.
+
+    Credits intentionally queries the US catalog first with English localization.
+    If the song is not available there, Apple's documented filter[equivalents]
+    endpoint resolves the equivalent song in Gamdl's detected/configured account
+    storefront. The original M4A catalog ID is retained in the returned resource
+    so writing metadata never silently replaces the file's source cnID.
+    """
+    source_id = str(catalog_id)
+    storefront = STOREFRONT
+    language = LANGUAGE
+    resource = await _fetch_song_in_storefront(
+        api, source_id, storefront=storefront, language=language
+    )
+
+    if resource is None:
+        account_storefront = _account_storefront(api)
+        if account_storefront is not None:
+            account_language = _account_language(api)
+            # First try the same identifier directly; many song IDs are shared
+            # across storefronts even when their availability differs.
+            resource = await _fetch_song_in_storefront(
+                api,
+                source_id,
+                storefront=account_storefront,
+                language=account_language,
+            )
+            if resource is None:
+                equivalent = await _fetch_equivalent_song(
+                    api,
+                    source_id,
+                    storefront=account_storefront,
+                    language=account_language,
+                )
+                if equivalent is not None:
+                    equivalent_id = equivalent.get("id")
+                    if isinstance(equivalent_id, str) and equivalent_id.strip():
+                        detailed = await _fetch_song_in_storefront(
+                            api,
+                            equivalent_id,
+                            storefront=account_storefront,
+                            language=account_language,
+                        )
+                        resource = detailed if detailed is not None else equivalent
+
+            if resource is not None:
+                # Preserve the cnID that identified the file; the resource
+                # attributes/relationships may come from its regional equivalent.
+                resource = dict(resource)
+                resource["id"] = source_id
+                storefront = account_storefront
+                language = account_language
 
     if resource is None:
         return None
 
-    # Album relationships may be sparse. Complete label, UPC, copyright and
-    # track/disc totals through the same US/en-US catalog transport only when needed.
+    # Album relationships may be sparse. Album details are enrichment only:
+    # a 404 on the album must not discard valid song metadata or View Credits.
     relationships = resource.get("relationships")
     album_relationship = relationships.get("albums") if isinstance(relationships, dict) else None
     album_data = album_relationship.get("data") if isinstance(album_relationship, dict) else None
@@ -103,9 +259,15 @@ async def fetch_song_metadata(
         )
         if isinstance(album_id, str) and album_id and not has_complete_album_fields:
             cache = album_cache if album_cache is not None else {}
-            if album_id not in cache:
-                cache[album_id] = await fetch_album_metadata(api, album_id)
-            fetched_album = cache.get(album_id)
+            cache_key = f"{storefront}:{album_id}"
+            if cache_key not in cache:
+                cache[cache_key] = await fetch_album_metadata(
+                    api,
+                    album_id,
+                    storefront=storefront,
+                    language=language,
+                )
+            fetched_album = cache.get(cache_key)
             if isinstance(fetched_album, dict):
                 fetched_attributes = fetched_album.get("attributes")
                 if isinstance(fetched_attributes, dict):
@@ -119,22 +281,49 @@ async def fetch_song_metadata(
     return resource
 
 
-async def fetch_album_metadata(api: Any, album_id: str) -> dict[str, Any] | None:
-    """Fetch album details with the same fixed Credits storefront and locale."""
+async def fetch_album_metadata(
+    api: Any,
+    album_id: str,
+    *,
+    storefront: str = STOREFRONT,
+    language: str = LANGUAGE,
+) -> dict[str, Any] | None:
+    """Fetch optional album enrichment without failing the parent song on HTTP 404."""
     private_get = getattr(api, "_get", None)
     if callable(private_get):
-        payload = await private_get(
-            f"/v1/catalog/{STOREFRONT}/albums/{str(album_id)}",
-            operation="get_album_metadata",
-            params={"l": LANGUAGE},
-        )
+        try:
+            payload = await private_get(
+                f"/v1/catalog/{storefront}/albums/{str(album_id)}",
+                operation="get_album_metadata",
+                params={"l": language},
+            )
+        except GamdlApiResponseError as exc:
+            if getattr(exc, "status_code", None) == 404:
+                return None
+            raise _raise_catalog_error(
+                exc,
+                operation="optional album metadata lookup",
+                storefront=storefront,
+                catalog_id=str(album_id),
+            ) from exc
         return _first_resource(payload)
 
-    # Compatibility path for API implementations without Gamdl's _get transport.
+    if _valid_storefront(getattr(api, "storefront", None)) != storefront:
+        return None
     getter = getattr(api, "get_album", None)
     if not callable(getter):
         return None
-    payload = await getter(str(album_id))
+    try:
+        payload = await getter(str(album_id))
+    except GamdlApiResponseError as exc:
+        if getattr(exc, "status_code", None) == 404:
+            return None
+        raise _raise_catalog_error(
+            exc,
+            operation="optional album metadata lookup",
+            storefront=storefront,
+            catalog_id=str(album_id),
+        ) from exc
     return _first_resource(payload)
 
 

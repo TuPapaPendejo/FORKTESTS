@@ -1,5 +1,24 @@
 # Changelog
 
+## [3.0.1] - 2026-12-17
+
+### Fixed
+- Credits ya no detiene toda la actualización cuando el recurso de canción no existe en el storefront estadounidense: tras el intento principal `us`/`en-US`, prueba el mismo ID en el storefront detectado/configurado por Gamdl.
+- Si el ID no existe directamente en el storefront de la cuenta, utiliza el endpoint oficial de Apple Music `filter[equivalents]` para resolver el recurso regional equivalente.
+- Conserva el `cnID` original leído del M4A aunque los atributos y créditos se recuperen de un recurso equivalente con otro ID regional.
+- Un HTTP 404 al recuperar metadatos complementarios del álbum se trata como enriquecimiento no disponible y no descarta los metadatos válidos de la canción.
+- Los errores de catálogo no recuperables incluyen operación, storefront, ID de catálogo y código HTTP para facilitar el diagnóstico.
+
+### Changed
+- La autenticación de Credits conserva el storefront y el idioma establecidos o detectados por la configuración de Gamdl para habilitar el fallback regional. La consulta primaria de Credits sigue usando storefront `us` y locale `en-US`.
+- El fallback regional usa el storefront y locale del cliente Gamdl compartido; no altera la autenticación ni las consultas de Lyrics.
+- La caché de álbumes incluye storefront e ID de álbum para evitar reutilizar datos entre catálogos regionales.
+
+### Validation
+- Pruebas de regresión para HTTP 404 en la canción de US, búsqueda de equivalente en el storefront de la cuenta, preservación del `cnID` original y 404 del álbum como enriquecimiento opcional.
+- Suite completa, contratos de Gamdl, smoke tests de las tres CLI y construcción wheel en Windows y Ubuntu con Python 3.14.
+- Las consultas autenticadas reales de Apple Music siguen requiriendo una cuenta configurada y no forman parte de CI.
+
 ## [3.0.0] - 2026-12-17
 
 ### Added

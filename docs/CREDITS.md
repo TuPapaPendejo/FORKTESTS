@@ -1,12 +1,12 @@
 # Gamdl Credits Refresh — documentación técnica y operativa
 
-**Estado:** motor Credits integrado en la distribución `3.0.0` de Gamdl M4A Metadata Utilities; conserva su CLI individual `gamdl-credits-refresh`.  
+**Estado:** motor Credits integrado en la distribución `3.0.1` de Gamdl M4A Metadata Utilities; conserva su CLI individual `gamdl-credits-refresh`.
 **Objetivo principal:** Windows 10 IoT Enterprise LTSC 2021 x64, `uv` y Python 3.14.  
 **Entrada predeterminada:** `D:\Pruebas`.
 
 ## 1. Objetivo, alcance y garantías
 
-Desde la versión 2.0.0, Credits Refresh forma parte de la distribución principal junto a Lyrics Refresh. Ya no se requiere cambiar a una rama de desarrollo para utilizar esta CLI.
+Desde la versión 2.0.0, Credits Refresh forma parte de la distribución principal junto a Lyrics Refresh. La versión 3.0.1 añade recuperación regional de canciones y tratamiento no fatal de álbumes no disponibles.
 
 `gamdl-credits-refresh` completa metadatos que faltan en archivos `.m4a` ya descargados con Gamdl 4.x. Usa el identificador de catálogo Apple Music almacenado en el átomo MP4 `cnID` y consulta el catálogo para recuperar atributos de canción, metadatos del álbum y, cuando Apple lo proporciona, la relación privada `credits` que alimenta **View Credits**.
 
@@ -27,12 +27,14 @@ Se usan dos valores separados:
 
 | Parámetro | Valor fijo | Significado |
 |---|---|---|
-| `storefront` | `us` | Código de país ISO de dos letras para el catálogo de Estados Unidos. |
-| `language` / `l` | `en-US` | Locale para respuestas y etiquetas en inglés estadounidense. |
+| Consulta primaria | `us` | Código de país ISO de dos letras para el catálogo de Estados Unidos. |
+| Locale primario | `en-US` | Locale para respuestas y etiquetas en inglés estadounidense. |
+| Fallback regional | Storefront detectado/configurado por Gamdl | Se utiliza solo cuando el recurso no está disponible en `us`. |
+| Locale de fallback | `api.language` de Gamdl | Conserva el idioma configurado para la cuenta en el storefront alternativo. |
 
 No se debe asignar `en-US` a `storefront`: no es un identificador válido de storefront.
 
-La herramienta reutiliza `%USERPROFILE%\.gamdl\config.yml`, salvo que se establezca `GAMDL_CONFIG` o se pase `--config`. Admite los mismos modos de autenticación de Gamdl 4.x:
+La herramienta reutiliza `%USERPROFILE%\.gamdl\config.yml`, salvo que se establezca `GAMDL_CONFIG` o se pase `--config`. El cliente conserva `auth.storefront` y `auth.language`; cuando `auth.storefront` es `null`, Gamdl puede detectar el storefront a partir de la cuenta autenticada. Credits mantiene `us`/`en-US` como primera consulta y utiliza el storefront del cliente únicamente como alternativa. Admite los mismos modos de autenticación de Gamdl 4.x:
 - `cookies`: archivo de cookies Netscape que contiene `media-user-token`.
 - `wrapper`: instancia local de Wrapper v2.
 - `media-user-token`: token configurado por Gamdl.
@@ -45,13 +47,13 @@ No se añaden tokens, cookies, claves privadas ni contraseñas a los argumentos 
 2. Gamdl `_native.read_mp4_organize_tags()` lee el valor `title_id`, que representa el átomo `cnID`.
 3. El ID se valida como entero decimal positivo. No se trunca a 32 bits; por tanto, IDs modernos como `6805195215` se conservan completos.
 4. Si no existe un `cnID` numérico legible, el archivo se omite con `missing_catalog_id`.
-5. No se intenta buscar por nombre de archivo, título, artista, álbum o ISRC, porque una coincidencia textual no prueba que sea la grabación exacta.
+5. El `cnID` sigue siendo el identificador primario. No se sustituye por una búsqueda de ISRC: un mismo ISRC puede devolver más de un recurso de catálogo, por ejemplo distintas ediciones o productos. Si el ID no está disponible en el storefront primario, se utiliza `filter[equivalents]` para resolver el equivalente regional del mismo recurso.
 
 El ID ya presente en el M4A es la fuente de identidad. Los metadatos no deben aplicarse a otra canción que solo tenga un título parecido.
 
 ## 4. Consulta de catálogo mediante Gamdl 4.x
 
-La aplicación crea un `AppleMusicApi` usando la autenticación guardada por Gamdl y lo fija a `storefront="us"`, `language="en-US"`.
+La aplicación crea un `AppleMusicApi` con el storefront/idioma establecido o detectado por Gamdl. Las solicitudes de Credits se dirigen explícitamente primero a `storefront="us"`, `language="en-US"`; el storefront del cliente se conserva para el fallback regional.
 
 Para obtener View Credits, el adaptador usa el cliente HTTP autenticado de Gamdl y la relación que el sitio de Apple Music solicita en el catálogo:
 
@@ -66,7 +68,15 @@ await api._get(
 )
 ```
 
-`_get` es un método interno de Gamdl, no una API pública estable. Se usa porque la API pública `get_song()` no declara un método `get_credits()` ni documenta la relación adicional. Si el servidor rechaza la relación privada con HTTP 400, 404 o 422, se repite la consulta del recurso de canción sin `credits`, manteniendo explícitamente storefront `us` y locale `en-US`. La recuperación de álbumes también usa el mismo transporte y los mismos parámetros regionales. Esto es importante en la CLI unificada: la instancia compartida de `AppleMusicApi` conserva el storefront/idioma configurado por Gamdl para Lyrics, mientras que Credits fija sus propias solicitudes a `us`/`en-US`. Los errores de autenticación, límite de solicitudes y transporte no se ocultan.
+`_get` es un método interno de Gamdl, no una API pública estable. Se usa porque la API pública `get_song()` no declara un método `get_credits()` ni documenta la relación adicional. Si el recurso no se entrega o la relación privada devuelve HTTP 400/404/422, se repite la consulta estándar de la canción sin `credits` en el mismo storefront. Si también devuelve HTTP 404 en `us`, el adaptador sigue este orden:
+
+1. Intenta consultar el mismo ID en el storefront detectado/configurado por Gamdl, usando el locale de ese cliente.
+2. Si tampoco existe con ese ID, llama al endpoint documentado `GET /v1/catalog/{storefront}/songs?filter[equivalents]={cnID}` para que Apple resuelva el recurso equivalente en ese storefront.
+3. Con el ID regional devuelto por Apple, vuelve a solicitar el recurso individual para recuperar las relaciones de créditos.
+
+Este mecanismo no busca por título ni por artista. Los atributos y créditos se toman del recurso equivalente que Apple devuelve, pero el `cnID` original leído del M4A se conserva en el objeto que recibe el mapeador: no se cambia silenciosamente la identidad que ya tenía el archivo. En la CLI unificada, el cliente compartido mantiene el storefront/idioma de Lyrics; solo la consulta primaria de Credits permanece fijada a `us`/`en-US`.
+
+La consulta complementaria del álbum es enriquecimiento opcional. Si devuelve HTTP 404, se conservan los datos de la canción y sus créditos y simplemente se omiten los campos que dependían del álbum. Otros errores de autenticación, límite de solicitudes, transporte o respuestas no recuperables conservan su contexto: operación, storefront, ID y código HTTP cuando existe.
 
 La relación `credits` se interpreta como:
 - `relationships.credits.data`: categorías/conjuntos de créditos.
@@ -74,7 +84,7 @@ La relación `credits` se interpreta como:
 - `attributes.name`: nombre del colaborador.
 - `attributes.roleNames`: etiquetas de rol que Apple entrega para ese colaborador.
 
-Se conservan las etiquetas de rol de Apple con su capitalización (por ejemplo, `Producer`, `Mix Engineer`, `Performer`). Si el recurso incluye el álbum relacionado, se utiliza para completar título, artista del álbum, copyright, sello, UPC y totales de pistas/discos. Si la relación viene incompleta, se consulta `get_album()` y el resultado se almacena en caché durante la ejecución para no solicitar el mismo álbum repetidamente.
+Se conservan las etiquetas de rol de Apple con su capitalización (por ejemplo, `Producer`, `Mix Engineer`, `Performer`). Si el recurso incluye el álbum relacionado, se utiliza para completar título, artista del álbum, copyright, sello, UPC y totales de pistas/discos. Si la relación viene incompleta, se consulta el recurso del álbum en el mismo storefront desde el que se recuperó la canción. Un 404 de álbum no invalida la canción. Los resultados se almacenan en caché por storefront e ID de álbum para no mezclar ediciones regionales.
 
 No se llama a `MediaResolver.from_song()`, `Song.get_stream()`, `Song.get_streams()`, `get_assets()`, `Downloader` ni endpoints de playback.
 
@@ -259,7 +269,7 @@ uv run gamdl-credits-refresh --folder "D:\Música\Apple Music"
 | Estado | Significado |
 |---|---|
 | `missing_catalog_id` | No se encontró un `cnID` válido; no se consulta Apple. |
-| `no_catalog_metadata` | Apple no devolvió un recurso de canción utilizable. |
+| `no_catalog_metadata` | No se encontró un recurso utilizable en el storefront primario ni un equivalente en el storefront disponible de la cuenta. |
 | `no_metadata` | La respuesta no contenía campos que se pudieran mapear. |
 | `planned` | Hay campos candidatos, pero solo se previsualizó. |
 | `updated` | Se escribieron uno o más átomos. |
@@ -281,7 +291,7 @@ uv run gamdl-credits-refresh --version
 uv run gamdl-credits-refresh --help
 ```
 
-Las pruebas unitarias offline comprueban mapeo de átomos, roles y etiquetas exactas, saneamiento JSON, normalización Unicode, ID largo, storefront/locale, fallback de API, caché de álbum, preview, escritura condicional y aislamiento de errores. El smoke test de contrato comprueba que la instalación resuelta de Gamdl exponga el cliente de catálogo y el lector MP4 usados.
+Las pruebas unitarias offline comprueban mapeo de átomos, roles y etiquetas exactas, saneamiento JSON, normalización Unicode, ID largo, locale, fallback por storefront, resolución mediante `filter[equivalents]`, preservación del `cnID` original, 404 de álbum no fatal, caché regional, preview, escritura condicional y aislamiento de errores. El smoke test de contrato comprueba que la instalación resuelta de Gamdl exponga el cliente de catálogo y el lector MP4 usados.
 
 GitHub Actions ejecuta pruebas y comprobaciones CLI en Windows y Ubuntu con Python 3.14. Las pruebas no usan credenciales reales ni consultan canciones de una cuenta de Apple Music.
 
@@ -296,7 +306,7 @@ GitHub Actions ejecuta pruebas y comprobaciones CLI en Windows y Ubuntu con Pyth
 7. No se ha validado aún una ejecución autenticada sobre la biblioteca real del usuario; esa comprobación corresponde a la primera prueba local en `D:\Pruebas`.
 
 
-## 12. Uso de Credits Refresh desde la CLI unificada 3.0.0
+## 12. Uso de Credits Refresh desde la CLI unificada 3.0.1
 
 La CLI independiente gamdl-credits-refresh se conserva. También es posible ejecutar créditos junto con letras mediante gamdl-metadata-refresh.
 
@@ -304,7 +314,7 @@ El comando unificado:
 - Escanea una carpeta una sola vez.
 - Lee cnID una sola vez por archivo y comparte el valor con Lyrics y Credits.
 - Reutiliza una única sesión autenticada AppleMusicApi.
-- Mantiene la consulta de Credits a storefront us y locale en-US, además del saneamiento JSON, mapeo de átomos y escritura Mutagen documentados en esta guía.
+- Mantiene `us`/`en-US` como consulta primaria de Credits; si Apple devuelve 404, utiliza el storefront/locale conservado por Gamdl y el endpoint de equivalencias de Apple antes de declarar que no hay recurso disponible.
 
 Preview conjunto:
 
