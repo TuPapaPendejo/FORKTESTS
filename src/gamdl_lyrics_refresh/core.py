@@ -190,6 +190,7 @@ async def refresh_file(
     apply: bool,
     overwrite_ttml: bool = False,
     native: Any | None = None,
+    catalog_id: str | None = None,
     parse_ttml: TtmlParser | None = None,
     render_lrc: LrcRenderer | None = None,
 ) -> RefreshResult:
@@ -205,7 +206,7 @@ async def refresh_file(
     if not path.is_file():
         raise FileNotFoundError(f"Audio file not found: {path}")
 
-    catalog_id = read_catalog_id(path, native=native)
+    catalog_id = catalog_id if catalog_id is not None else read_catalog_id(path, native=native)
     if catalog_id is None:
         return RefreshResult(
             path,

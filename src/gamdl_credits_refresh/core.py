@@ -96,12 +96,13 @@ async def update_file(
     apply: bool,
     overwrite_existing: bool = False,
     native: Any | None = None,
+    catalog_id: str | None = None,
     metadata_builder: Callable[..., dict[str, Any]] = build_tag_updates,
 ) -> CreditsResult:
     path = Path(path)
     if not path.is_file():
         raise FileNotFoundError(path)
-    catalog_id = read_catalog_id(path, native=native)
+    catalog_id = catalog_id if catalog_id is not None else read_catalog_id(path, native=native)
     if catalog_id is None:
         return CreditsResult(path, None, "missing_catalog_id", "No numeric cnID/title_id was found; file was not modified.")
 
