@@ -1,6 +1,6 @@
 # Gamdl Credits Refresh — documentación técnica y operativa
 
-**Estado:** módulo integrado en la distribución estable `2.0.0` de Gamdl M4A Metadata Utilities.  
+**Estado:** motor Credits integrado en la distribución `3.0.0` de Gamdl M4A Metadata Utilities; conserva su CLI individual `gamdl-credits-refresh`.  
 **Objetivo principal:** Windows 10 IoT Enterprise LTSC 2021 x64, `uv` y Python 3.14.  
 **Entrada predeterminada:** `D:\Pruebas`.
 
