@@ -22,7 +22,7 @@ Test-Path .\src\gamdl_credits_refresh
 Test-Path .\src\gamdl_metadata_refresh
 ```
 
-Ambas comprobaciones deben devolver `True`.
+Las tres comprobaciones deben devolver `True`.
 
 ## 2. Elimina el entorno virtual y el clon local
 
@@ -40,7 +40,7 @@ Esto elimina:
 - El directorio `.git`, los archivos de documentación y las pruebas del clon local.
 - Archivos temporales locales que estuvieran dentro del repositorio.
 
-No elimina el repositorio remoto de GitHub ni el release `v1.0.0`.
+No elimina el repositorio remoto de GitHub ni los releases publicados (`v1.0.0`, `v2.0.0` y `v3.0.0`).
 
 Si tenías cambios locales sin publicar, esta operación también los elimina. Haz una copia antes cuando corresponda.
 
