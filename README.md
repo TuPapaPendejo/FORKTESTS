@@ -2,11 +2,11 @@
 
 Utilidades para completar letras sincronizadas, metadatos de catálogo y créditos de archivos M4A descargados previamente con Gamdl 4.x, sin volver a descargar ni recodificar el audio.
 
-**Versión 3.0.0** · Python 3.14 recomendado · Windows 10 IoT Enterprise LTSC 2021 x64 como plataforma principal.
+**Versión 3.0.1** · Python 3.14 recomendado · Windows 10 IoT Enterprise LTSC 2021 x64 como plataforma principal.
 
 ## Una sola herramienta para las dos tareas
 
-La versión 3.0.0 incorpora **gamdl-metadata-refresh**, el punto de entrada recomendado para procesar ambas categorías de metadatos en una sola pasada.
+La versión 3.0.0 incorporó **gamdl-metadata-refresh**, el punto de entrada recomendado para procesar ambas categorías de metadatos en una sola pasada. La versión 3.0.1 corrige el fallback regional de Credits ante HTTP 404.
 
 | Comando | Responsabilidad |
 |---|---|
@@ -145,6 +145,9 @@ uv run gamdl-credits-refresh --folder "D:\Pruebas" --limit 2
 ## Comportamiento y límites operativos
 
 - Ambas operaciones identifican la canción mediante el ID de catálogo MP4 cnID; no se deducen coincidencias por título o artista.
+- Credits consulta primero el catálogo `us`/`en-US`. Si la canción no está disponible allí, prueba el storefront detectado/configurado por Gamdl y el mecanismo Apple `filter[equivalents]` para localizar el recurso regional equivalente.
+- El ISRC no sustituye al `cnID` como identificador primario: puede devolver varios recursos para una misma grabación. El fallback usa equivalencias de catálogo y conserva el `cnID` original del M4A.
+- Un 404 al consultar datos complementarios del álbum no cancela los metadatos válidos de la canción.
 - Se escanea el directorio una vez y se comparte el ID leído entre ambos motores.
 - La ejecución unificada crea una sola sesión autenticada de Apple Music.
 - Gamdl escribe únicamente el átomo ©lyr y el posible sidecar TTML; Mutagen actualiza selectivamente los átomos de catálogo/créditos.
