@@ -1,10 +1,12 @@
 # Gamdl Credits Refresh — documentación técnica y operativa
 
-**Estado:** implementación inicial `0.1.0` en la rama `Credits`. No es todavía una release estable.  
+**Estado:** módulo integrado en la distribución estable `2.0.0` de Gamdl M4A Metadata Utilities.  
 **Objetivo principal:** Windows 10 IoT Enterprise LTSC 2021 x64, `uv` y Python 3.14.  
 **Entrada predeterminada:** `D:\Pruebas`.
 
 ## 1. Objetivo, alcance y garantías
+
+Desde la versión 2.0.0, Credits Refresh forma parte de la distribución principal junto a Lyrics Refresh. Ya no se requiere cambiar a una rama de desarrollo para utilizar esta CLI.
 
 `gamdl-credits-refresh` completa metadatos que faltan en archivos `.m4a` ya descargados con Gamdl 4.x. Usa el identificador de catálogo Apple Music almacenado en el átomo MP4 `cnID` y consulta el catálogo para recuperar atributos de canción, metadatos del álbum y, cuando Apple lo proporciona, la relación privada `credits` que alimenta **View Credits**.
 

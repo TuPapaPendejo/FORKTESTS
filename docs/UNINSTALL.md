@@ -1,4 +1,4 @@
-# Desinstalación completa — Gamdl M4A Metadata Utilities
+# Desinstalación completa — Gamdl M4A Metadata Utilities 2.0.0
 
 Esta guía elimina las utilidades **Gamdl Lyrics Refresh** y **Gamdl Credits Refresh** del equipo sin borrar por accidente Python, uv, Gamdl global, credenciales compartidas ni archivos de música.
 
@@ -34,7 +34,7 @@ Remove-Item -LiteralPath $RepoPath -Recurse -Force
 ```
 
 Esto elimina:
-- El código de Gamdl Lyrics Refresh.
+- El código de ambos módulos (Lyrics Refresh y Credits Refresh).
 - El entorno virtual `.venv` y la copia de Gamdl instalada como dependencia de este proyecto.
 - El directorio `.git`, los archivos de documentación y las pruebas del clon local.
 - Archivos temporales locales que estuvieran dentro del repositorio.

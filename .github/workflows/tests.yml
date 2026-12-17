@@ -45,3 +45,6 @@ jobs:
 
       - name: Verify Credits Refresh CLI entry point
         run: uv run gamdl-credits-refresh --help
+
+      - name: Build distribution artifacts
+        run: uv build

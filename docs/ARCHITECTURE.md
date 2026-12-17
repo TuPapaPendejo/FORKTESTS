@@ -224,7 +224,7 @@ La ejecución continúa con las demás pistas. Si hubo errores por archivo, el p
 
 ## 12. Gamdl Credits Refresh
 
-La rama `Credits` añade `src/gamdl_credits_refresh/` sin sustituir ni modificar el comportamiento de `gamdl_lyrics_refresh`. El segundo punto de entrada se declara como `gamdl-credits-refresh`; Mutagen es dependencia directa para los átomos MP4 y ambas utilidades comparten el entorno uv y el requisito de Gamdl 4.x.
+La versión 2.0.0 incorpora `src/gamdl_credits_refresh/` sin sustituir ni modificar el comportamiento de `gamdl_lyrics_refresh`. El segundo punto de entrada se declara como `gamdl-credits-refresh`; Mutagen es dependencia directa para los átomos MP4 y ambas utilidades comparten el entorno uv y el requisito de Gamdl 4.x.
 
 ### 12.1 Flujo de catálogo
 
