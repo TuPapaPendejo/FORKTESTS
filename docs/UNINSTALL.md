@@ -40,7 +40,7 @@ Esto elimina:
 - El directorio `.git`, los archivos de documentación y las pruebas del clon local.
 - Archivos temporales locales que estuvieran dentro del repositorio.
 
-No elimina el repositorio remoto de GitHub ni los releases publicados (`v1.0.0`, `v2.0.0` y `v3.0.0`).
+No elimina el repositorio remoto de GitHub ni los releases publicados (`v1.0.0`, `v2.0.0`, `v3.0.0` y `v3.0.1`).
 
 Si tenías cambios locales sin publicar, esta operación también los elimina. Haz una copia antes cuando corresponda.
 
@@ -119,7 +119,7 @@ La herramienta queda desinstalada del equipo. Python, uv, Gamdl global y los dat
 
 ## 8. Log de la versión unificada
 
-La versión 3.0.0 puede crear gamdl-metadata-refresh-errors.log en la raíz de la carpeta procesada. El log registra por separado los fallos de Lyrics y Credits y permanece fuera del clon. Si ya no lo necesitas, elimínalo después de revisar el contenido:
+La versión 3.0.1 puede crear gamdl-metadata-refresh-errors.log en la raíz de la carpeta procesada. El log registra por separado los fallos de Lyrics y Credits y permanece fuera del clon. Si ya no lo necesitas, elimínalo después de revisar el contenido:
 
 ~~~powershell
 Remove-Item -LiteralPath "D:\Pruebas\gamdl-metadata-refresh-errors.log" -Force -ErrorAction SilentlyContinue
