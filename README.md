@@ -1,4 +1,28 @@
-# Gamdl Lyrics Refresh
+# Gamdl M4A Metadata Utilities
+
+Este repositorio reúne dos utilidades independientes para completar metadatos de archivos M4A descargados con Gamdl 4.x. Ambas se ejecutan en Windows mediante `uv`, reutilizan Gamdl y no solicitan volver a descargar el audio.
+
+## Herramientas
+
+### Gamdl Credits Refresh — rama `Credits`
+
+Completa los átomos de metadata de catálogo que falten y recupera los créditos detallados de Apple Music **View Credits** cuando el catálogo los devuelve. Utiliza el `cnID` del M4A, storefront de EE. UU. y locale `en-US`. La vista previa es el modo predeterminado.
+
+Documentación técnica y operativa: [docs/CREDITS.md](docs/CREDITS.md).
+
+```powershell
+git clone --branch Credits https://github.com/TuPapaPendejo/FORKTESTS.git
+Set-Location FORKTESTS
+uv python pin 3.14
+uv sync --all-groups
+uv run gamdl-credits-refresh --folder "D:\Música\Apple Music" --limit 2
+```
+
+### Gamdl Lyrics Refresh
+
+La versión estable publicada de esta utilidad sigue siendo 1.0.0.
+
+---
 
 **Versión estable: 1.0.0** · [Ver release](https://github.com/TuPapaPendejo/FORKTESTS/releases/tag/v1.0.0)
 
@@ -84,7 +108,7 @@ Para el flujo habitual no se requiere FFmpeg, FFprobe, Rust ni DRM. Si uv no con
 En PowerShell:
 
 ```powershell
-git clone --branch v1.0.0 --depth 1 https://github.com/TuPapaPendejo/FORKTESTS.git
+git clone --branch Credits https://github.com/TuPapaPendejo/FORKTESTS.git
 Set-Location FORKTESTS
 
 # Sigue uno de los tres casos de selección/instalación de Python indicados arriba.

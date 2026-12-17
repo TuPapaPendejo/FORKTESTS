@@ -1,5 +1,24 @@
 # Changelog
 
+## [Unreleased] — Credits Refresh 0.1.0
+
+### Added
+- Nueva utilidad `gamdl-credits-refresh` para completar metadatos faltantes y los roles disponibles de Apple Music View Credits en archivos M4A existentes.
+- Recuperación por ID de catálogo MP4 `cnID`, sin matching por nombres ni descarga/reproducción de audio.
+- Storefront fijo `us` y locale `en-US`; autenticación reutilizada desde la configuración existente de Gamdl 4.x.
+- Sanitización JSON, mapeo de átomos estándar Apple/iTunes/QuickTime y átomos freeform por rol.
+- Vista previa predeterminada, modo explícito `--apply`, opción `--overwrite-existing`, logs por archivo y pruebas offline.
+- Documentación específica en `docs/CREDITS.md`.
+
+### Changed
+- Mutagen se incorpora como dependencia directa para escritura M4A.
+- Se publica el entry point `gamdl-credits-refresh` y se empaquetan ambos módulos.
+- README, arquitectura, desinstalación y GitHub Actions se actualizan para las dos utilidades.
+
+### Validated
+- Pruebas unitarias locales: 23 pasaron; el smoke test que requiere Gamdl real se omitió en el contenedor de desarrollo.
+- Prueba manual de integración con M4A AAC: FFprobe reportó las mismas propiedades de audio y hashes de paquetes antes y después de escribir metadata.
+
 ## [1.0.0] - 2026-12-02
 
 ### Added
